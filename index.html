@@ -620,6 +620,33 @@ function modalAjuste(id){
   const upd=()=>{const it=item($('#a-item').value);$('#a-sis').textContent=fN(it.saldo)+' '+it.unidade;const c=$('#a-cont').value;$('#a-dif').textContent=c===''?'—':((c-it.saldo>0?'+':'')+fN(c-it.saldo));};
   $('#a-item').onchange=upd;$('#a-cont').oninput=upd;upd();
 }
+/* ===================== excluir usuário (confirmação por e-mail) ===================== */
+const EXC_KEY='alx-excluir-pendente';
+function excPendente(v){try{if(v===undefined){const x=JSON.parse(localStorage.getItem(EXC_KEY)||'null');return x&&x.ate>Date.now()?x:null}
+  if(v===null)localStorage.removeItem(EXC_KEY);else localStorage.setItem(EXC_KEY,JSON.stringify(v))}catch(e){return null}}
+function modalExcluir(id,confirmado){
+  const u=user(id);if(!u)return;const eu=me();
+  const aviso=`<p style="margin:0 0 10px">Você vai excluir <b>${esc(u.nome)}</b> (${esc(u.login)}). A conta deixa de existir e a pessoa não consegue mais entrar. <b>Essa ação não pode ser desfeita.</b></p>
+    <p class="note" style="margin:0 0 14px">Quem já tem requisições ou movimentações no histórico não pode ser excluído; nesse caso, desative o acesso.</p>`;
+  if(confirmado){
+    modal('Excluir usuário',aviso+`<p style="margin:0">Seu e-mail foi confirmado. Clique em Excluir para concluir.</p><div class="err" id="x-err"></div>`,
+      `<button class="btn" data-act="excCancelar">Cancelar</button><button class="btn pri" data-act="excFinal" data-id="${id}" style="background:var(--crit);border-color:var(--crit)">Excluir</button>`,true);return}
+  modal('Excluir usuário',aviso+`<div class="form" style="grid-template-columns:1fr">
+      <p style="margin:0">Para confirmar, enviaremos um código para o seu e-mail <b>${esc(eu.login)}</b>.</p>
+      <div class="field" id="x-codewrap" hidden><label for="x-code">Código recebido por e-mail</label><input id="x-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Ex.: 123456">
+        <span class="note">Se o e-mail trouxer só um link, basta clicar nele: o sistema abre e pede a confirmação final.</span></div></div>
+    <div class="err" id="x-err"></div>`,
+    `<button class="btn" data-act="excCancelar">Cancelar</button><button class="btn" data-act="excEnviar" data-id="${id}" id="x-env">Enviar código</button><button class="btn pri" data-act="excConfirmar" data-id="${id}" id="x-ok" hidden style="background:var(--crit);border-color:var(--crit)">Confirmar exclusão</button>`,true);
+}
+async function excluirAgora(id){
+  const u=user(id);const r=await rpc('excluir_usuario',{p_id:id},'#x-err');if(!r)return;
+  excPendente(null);fechar();await refresh(`${u?u.nome:'Usuário'} foi excluído.`);
+}
+function otpRecente(ses){try{const pl=JSON.parse(atob(ses.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
+  return (pl.amr||[]).some(a=>['otp','magiclink'].includes(a.method)&&a.timestamp*1000>Date.now()-10*60*1000)}catch(e){return false}}
+function checarExclusaoPendente(ses){const p=excPendente();if(!p)return;const eu=me();
+  if(!eu||eu.perfil!=='admin'||!user(p.id)){excPendente(null);return}
+  if(otpRecente(ses))modalExcluir(p.id,true)}
 function modalKardex(id){
   const it=item(id);const ms=S.movs.filter(m=>m.itemId===id).slice().reverse();
   modal(`Kardex · <span class="mono">${esc(it.codigo)}</span>`,`<div class="dl"><div><span>Descrição</span>${esc(it.descricao)}</div><div><span>Saldo</span>${fN(it.saldo)} ${it.unidade}</div><div><span>Custo médio</span>${fR(it.custo)}</div><div><span>Local</span><span class="mono">${esc(it.local)}</span></div></div>
@@ -636,7 +663,7 @@ function modalUser(id){
     <div class="field full" id="u-gwrap"><label>Aprova requisições dos setores</label><div class="chkgrid">${S.setores.map(s=>`<label class="chk"><input type="checkbox" class="u-g" value="${s.id}" ${(u.gerencia||[]).includes(s.id)?'checked':''}> ${esc(s.nome)}</label>`).join('')}</div></div>
     <div class="field full"><label class="chk"><input type="checkbox" id="u-atv" ${u.ativo?'checked':''}> Usuário ativo <span class="note" style="font-weight:400">(sem isso a pessoa não consegue entrar)</span></label></div></div>
     <div class="err" id="u-err"></div>`,
-  `<button class="btn" data-act="fechar">Cancelar</button><button class="btn pri" data-act="salvarUser" data-id="${id||''}">Salvar</button>`);
+  `${id&&id!==S.sessao?`<button class="btn dng" data-act="excluirUser" data-id="${id}" style="margin-right:auto">Excluir usuário</button>`:''}<button class="btn" data-act="fechar">Cancelar</button><button class="btn pri" data-act="salvarUser" data-id="${id||''}">Salvar</button>`);
   const g=()=>{$('#u-gwrap').hidden=$('#u-perfil').value!=='gestor'};$('#u-perfil').onchange=g;g();
 }
 function confirmar(titulo,texto,rotulo,fn){window.__conf=fn;modal(titulo,`<p style="margin:0">${texto}</p>`,`<button class="btn" data-act="fechar">Voltar</button><button class="btn dng" data-act="conf">${rotulo}</button>`,true)}
@@ -702,6 +729,20 @@ const ACT={
   },
   kardex:(d,el,e)=>{if(e.target.closest('button'))return;modalKardex(d.id)},
   userForm:d=>modalUser(d.id),
+  excluirUser:d=>modalExcluir(d.id),
+  excCancelar:()=>{excPendente(null);fechar()},
+  excEnviar:async d=>{const eu=me();const bt=$('#x-env');bt.disabled=true;$('#x-err').textContent='';
+    excPendente({id:d.id,ate:Date.now()+10*60*1000});
+    let error;try{({error}=await sb.auth.signInWithOtp({email:eu.login,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}}))}catch(e){error=e}
+    bt.disabled=false;
+    if(error){excPendente(null);return err('#x-err',/rate limit|security purposes/i.test(error.message)?'Muitos e-mails enviados em pouco tempo. Aguarde alguns minutos e tente de novo.':msgErro(error))}
+    bt.textContent='Reenviar código';$('#x-codewrap').hidden=false;$('#x-ok').hidden=false;$('#x-code').focus();toast('Enviamos o código para '+eu.login+'.')},
+  excConfirmar:async d=>{const eu=me();const c=$('#x-code').value.replace(/\s/g,'');if(c.length<6)return err('#x-err','Digite o código que chegou no seu e-mail.');
+    const bt=$('#x-ok');bt.disabled=true;$('#x-err').textContent='';
+    const {error}=await sb.auth.verifyOtp({email:eu.login,token:c,type:'email'});
+    if(error){bt.disabled=false;return err('#x-err',/expired|invalid/i.test(error.message)?'Código inválido ou vencido. Peça um novo.':msgErro(error))}
+    await excluirAgora(d.id);bt.disabled=false},
+  excFinal:async d=>{const bt=$('[data-act=excFinal]');bt.disabled=true;await excluirAgora(d.id);if(bt)bt.disabled=false},
   salvarUser:async d=>{
     const v={nome:$('#u-nome').value.trim(),perfil:$('#u-perfil').value,setor_id:Number($('#u-setor').value)||null,ativo:$('#u-atv').checked};
     const ger=v.perfil==='gestor'?[...document.querySelectorAll('.u-g:checked')].map(x=>Number(x.value)):[];
@@ -748,7 +789,7 @@ window.addEventListener('hashchange',()=>{UI.st='';render();window.scrollTo(0,0)
 // atualiza sozinho a cada minuto, sem atrapalhar quem está digitando
 setInterval(()=>{if(me()&&document.visibilityState==='visible'&&!$('#modal').innerHTML&&!document.activeElement.matches('input,select,textarea'))refresh()},60000);
 
-async function entrarSessao(ses){S.conta=ses?ses.user:null;S.sessao=ses?ses.user.id:null;if(ses){try{await carregar()}catch(e){toast(msgErro(e),true)}}render()}
+async function entrarSessao(ses){S.conta=ses?ses.user:null;S.sessao=ses?ses.user.id:null;if(ses){try{await carregar()}catch(e){toast(msgErro(e),true)}}render();if(ses)checarExclusaoPendente(ses)}
 async function iniciar(){
   if(!sb){render();return}
   $('#app').innerHTML='<div class="login"><p class="note">Carregando…</p></div>';
