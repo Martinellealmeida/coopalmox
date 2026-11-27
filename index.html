@@ -315,7 +315,7 @@ function renderPart(){const V=VIEWS[rota()];const p=$('#part');if(p&&V.part)p.in
 /* ===================== login ===================== */
 let modoLogin='entrar';
 function cartao(corpo){return `<div class="login"><div class="lcard" style="max-width:460px"><div class="stripe" style="border-radius:0"></div>
-  <div class="top"><span class="logo lg" style="align-self:flex-start;padding:0" role="img" aria-label="Sistema OCERN"><img src="${LOGO_SRC}" alt=""></span><h1>Almoxarifado</h1></div>${corpo}</div></div>`}
+  <div class="top" style="align-items:center;text-align:center"><span class="logo lg" style="padding:0" role="img" aria-label="Sistema OCERN"><img src="${LOGO_SRC}" alt=""></span><h1>Almoxarifado</h1></div>${corpo}</div></div>`}
 function viewLogin(){
   if(!sb)return cartao(`<div class="pb" style="padding:0 24px 24px"><p class="err">O sistema ainda não está ligado ao banco. Preencha CONFIG no início do script com a URL e a chave pública do Supabase.</p></div>`);
   const m=modoLogin;
