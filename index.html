@@ -1,0 +1,749 @@
+<title>Almoxarifado OCERN</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: barra lateral fixa de navegação por perfil + área de trabalho com tabelas densas; no celular a barra vira faixa superior rolável. */
+:root{
+  --bg:#f1f2f8; --surface:#ffffff; --surface2:#f6f7fb; --ink:#151a4a; --muted:#5d6188; --line:#dadcea;
+  --accent:#171c66; --accent-ink:#ffffff; --accent-soft:#e3e4f0; --mark:#51558c; --brand-mid:#51558c; --brand-soft:#c5c6d8;
+  --ok:#2c7a4c; --ok-soft:#dff1e6; --warn:#9a5d00; --warn-soft:#fbecd2; --crit:#b3261e; --crit-soft:#f8dedb; --info:#2a5a9c; --info-soft:#dee8f7;
+  --shadow:0 1px 2px rgba(23,28,102,.06),0 8px 24px rgba(23,28,102,.08);
+  --f-sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1024; --surface:#161935; --surface2:#1c2040; --ink:#e6e7f4; --muted:#9a9dc0; --line:#2a2e55;
+  --accent:#a3a8f0; --accent-ink:#0e1024; --accent-soft:#262a5c; --mark:#8a8db2; --brand-mid:#8a8db2; --brand-soft:#3a3e6e;
+  --ok:#62c78d; --ok-soft:#173326; --warn:#e5a54a; --warn-soft:#3a2b12; --crit:#f07d73; --crit-soft:#3d1c19; --info:#86aee8; --info-soft:#1b2a40;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1024; --surface:#161935; --surface2:#1c2040; --ink:#e6e7f4; --muted:#9a9dc0; --line:#2a2e55;
+  --accent:#a3a8f0; --accent-ink:#0e1024; --accent-soft:#262a5c; --mark:#8a8db2; --brand-mid:#8a8db2; --brand-soft:#3a3e6e;
+  --ok:#62c78d; --ok-soft:#173326; --warn:#e5a54a; --warn-soft:#3a2b12; --crit:#f07d73; --crit-soft:#3d1c19; --info:#86aee8; --info-soft:#1b2a40;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35); color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-sans);font-size:14px;line-height:1.5}
+h1,h2,h3{text-wrap:balance;margin:0;line-height:1.2}
+h1{font-size:1.5rem;font-weight:600}
+h2{font-size:1.05rem;font-weight:600}
+h3{font-size:.95rem;font-weight:600}
+.mono{font-family:var(--f-mono);font-size:.92em}
+td.mono,td .mono{white-space:nowrap}
+.muted{color:var(--muted)}
+.num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+a{color:var(--accent)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* shell */
+.shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+.side{min-width:0;background:var(--surface);border-right:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:18px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:0 6px}
+.logo{display:block;background:#fff;border-radius:6px;padding:6px 8px;line-height:0;flex:none}
+.logo img{height:30px;width:auto;display:block}
+.logo.lg img{height:46px}
+.brand b{display:block;font-size:.98rem}
+.brand small{color:var(--muted);font-size:.75rem}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:6px;text-decoration:none;color:var(--ink);font-weight:500}
+.nav a:hover{background:var(--surface2)}
+.nav a.on{background:var(--accent-soft);color:var(--accent)}
+.nav .grp{font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:10px 10px 4px}
+.badge{font-size:.72rem;font-weight:600;min-width:20px;text-align:center;padding:1px 6px;border-radius:10px;background:var(--crit);color:#fff;font-variant-numeric:tabular-nums}
+.badge.b-warn{background:var(--warn)}
+.who{margin-top:auto;border-top:1px solid var(--line);padding:12px 6px 0;display:flex;flex-direction:column;gap:8px}
+.who b{font-size:.9rem}
+.main{padding-block:22px 48px;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px));min-width:0;display:flex;flex-direction:column;gap:18px;max-width:1240px}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+.head p{margin:4px 0 0;color:var(--muted);max-width:70ch}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+
+/* components */
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);padding:7px 12px;border-radius:6px;cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn.dng{color:var(--crit);border-color:var(--crit)}
+.btn.sm{padding:3px 9px;font-size:.84rem}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px}
+.panel>.ph{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.panel>.pb{padding:14px 16px}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;background:var(--surface2);white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+tbody tr.click{cursor:pointer}
+tbody tr.click:hover td{background:var(--surface2)}
+.pill{display:inline-block;font-size:.76rem;font-weight:600;padding:2px 8px;border-radius:4px;white-space:nowrap}
+.p-ok{background:var(--ok-soft);color:var(--ok)}
+.p-warn{background:var(--warn-soft);color:var(--warn)}
+.p-crit{background:var(--crit-soft);color:var(--crit)}
+.p-info{background:var(--info-soft);color:var(--info)}
+.p-mut{background:var(--surface2);color:var(--muted);border:1px solid var(--line)}
+.p-acc{background:var(--accent-soft);color:var(--accent)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px;text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:2px}
+a.kpi:hover{border-color:var(--accent)}
+.kpi span{font-size:.78rem;color:var(--muted)}
+.kpi b{font-size:1.6rem;font-weight:600;font-variant-numeric:tabular-nums}
+.kpi.alert b{color:var(--crit)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px}
+.grid2>*{min-width:0}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label{font-size:.8rem;font-weight:600;color:var(--muted)}
+.field input,.field select,.field textarea,.filt input,.filt select{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:7px 9px;width:100%}
+.field textarea{min-height:70px;resize:vertical}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.form .full{grid-column:1/-1}
+.filt{display:flex;flex-wrap:wrap;gap:8px}
+.filt input{min-width:220px;flex:1}
+.filt select{width:auto}
+.err{color:var(--crit);font-size:.85rem;min-height:1.2em}
+.note{font-size:.84rem;color:var(--muted)}
+.empty{padding:28px 16px;text-align:center;color:var(--muted)}
+.bar{display:grid;grid-template-columns:minmax(90px,160px) 1fr auto;gap:10px;align-items:center;padding:5px 0}
+.bar .tr{height:12px;background:var(--surface2);border-radius:3px;overflow:hidden}
+.bar .fl{height:100%;background:var(--accent);border-radius:3px}
+.timeline{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.timeline li{display:grid;grid-template-columns:12px 1fr;gap:10px}
+.timeline .dot{width:10px;height:10px;border-radius:50%;background:var(--accent);margin-top:5px}
+.qty{width:84px;text-align:right;border:1px solid var(--line);border-radius:6px;padding:4px 6px;background:var(--surface)}
+.stripe{height:5px;background:linear-gradient(90deg,var(--accent) 0 60%,var(--brand-mid) 60% 85%,var(--brand-soft) 85%);border-radius:3px}
+
+/* login */
+.login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding-block:32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.lcard{width:100%;max-width:760px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+.lcard .top{padding:24px 24px 18px;display:flex;flex-direction:column;gap:8px}
+.lcard .top p{margin:0;color:var(--muted);max-width:62ch}
+.ulist{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;padding:0 24px 18px}
+.ubtn{text-align:left;border:1px solid var(--line);background:var(--surface2);border-radius:8px;padding:12px;cursor:pointer;display:flex;flex-direction:column;gap:4px}
+.ubtn:hover{border-color:var(--accent)}
+.ubtn b{font-size:.95rem}
+.lfoot{border-top:1px solid var(--line);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+
+/* modal */
+.ov{position:fixed;inset:0;background:rgba(14,16,40,.5);display:flex;align-items:flex-start;justify-content:center;padding:6vh 12px 24px;overflow-y:auto;z-index:50}
+.md{background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);width:100%;max-width:760px;display:flex;flex-direction:column}
+.md.sm{max-width:480px}
+.md .mh{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px}
+.md .mb{padding:16px 18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.md .mf{padding:12px 18px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.toast{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px;z-index:60}
+.toast div{background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:6px;box-shadow:var(--shadow);max-width:360px}
+.toast div.w{background:var(--warn);color:#fff}
+.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.dl div span{display:block;font-size:.75rem;color:var(--muted)}
+.mx td,.mx th{text-align:center}
+.mx td:first-child,.mx th:first-child{text-align:left}
+.yes{color:var(--ok);font-weight:700}
+.no{color:var(--muted)}
+
+@media (max-width:860px){
+  .shell{grid-template-columns:1fr}
+  .side{position:sticky;top:env(safe-area-inset-top,0px);height:auto;flex-direction:column;gap:10px;padding:10px 0;border-right:0;border-bottom:1px solid var(--line);z-index:20;overflow:visible}
+  .brand{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  .nav{flex-direction:row;overflow-x:auto;padding:0 max(16px,env(safe-area-inset-right,0px)) 2px max(16px,env(safe-area-inset-left,0px))}
+  .nav .grp{display:none}
+  .nav a{white-space:nowrap}
+  .who{display:none}
+  .brand{flex-direction:row!important;align-items:center!important}
+  .logo img{height:24px}
+  .brand .sw{margin-left:auto}
+  .main{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  .grid2{grid-template-columns:1fr}
+  body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--surface)}
+}
+@media (min-width:861px){.brand .sw{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div id="app"></div>
+<div id="modal"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===================== utilidades ===================== */
+const KEY='almoxarifado-v1-dados';
+const DAY=864e5;
+let clock=null; const now=()=>clock??Date.now();
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fN=n=>Number(n||0).toLocaleString('pt-BR',{maximumFractionDigits:2});
+const fR=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const fD=t=>{const d=new Date(t);return d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})};
+const fDia=t=>new Date(t).toLocaleDateString('pt-BR');
+const uid=p=>p+Math.random().toString(36).slice(2,10);
+let S;
+
+/* ===================== perfis e permissões ===================== */
+const PERFIS={
+  solicitante:{nome:'Solicitante',nivel:1,desc:'Consulta o catálogo e abre requisições para o seu setor.'},
+  gestor:{nome:'Gestor',nivel:2,desc:'Tudo do solicitante, mais aprovar ou reprovar requisições dos setores que gerencia.'},
+  almoxarife:{nome:'Almoxarife',nivel:3,desc:'Cadastra itens, registra entradas, atende requisições aprovadas e faz ajustes de inventário.'},
+  admin:{nome:'Administrador',nivel:4,desc:'Acesso total: usuários, perfis, setores e trilha de auditoria.'}
+};
+const PERM=[
+  ['cat.ver','Consultar catálogo e saldos',['solicitante','gestor','almoxarife','admin']],
+  ['req.criar','Abrir requisição de material',['solicitante','gestor','almoxarife','admin']],
+  ['req.aprovar','Aprovar ou reprovar requisições (do setor gerenciado)',['gestor','admin']],
+  ['req.atender','Atender requisição aprovada (baixa no estoque)',['almoxarife','admin']],
+  ['item.editar','Cadastrar e editar itens',['almoxarife','admin']],
+  ['mov.entrada','Registrar entrada (nota fiscal)',['almoxarife','admin']],
+  ['mov.ajuste','Ajuste de inventário',['almoxarife','admin']],
+  ['mov.ver','Ver movimentações (kardex)',['gestor','almoxarife','admin']],
+  ['alerta.ver','Ver alertas de estoque mínimo',['gestor','almoxarife','admin']],
+  ['rel.ver','Ver relatórios',['gestor','almoxarife','admin']],
+  ['usuarios','Gerenciar usuários e perfis',['admin']],
+  ['auditoria','Ver trilha de auditoria',['admin']],
+];
+const PMAP=Object.fromEntries(PERM.map(p=>[p[0],p[2]]));
+const can=(p,u=me())=>!!u&&PMAP[p].includes(u.perfil);
+
+const STATUS={
+  PENDENTE:['Aguardando aprovação','p-warn'],
+  APROVADA:['Aprovada','p-info'],
+  PARCIAL:['Atendida parcialmente','p-info'],
+  ATENDIDA:['Atendida','p-ok'],
+  REPROVADA:['Reprovada','p-crit'],
+  CANCELADA:['Cancelada','p-mut']
+};
+const TIPOMOV={ENTRADA:['Entrada','p-ok'],SAIDA:['Saída','p-info'],AJUSTE:['Ajuste','p-warn']};
+
+/* ===================== acesso a dados ===================== */
+const item=id=>S.itens.find(i=>i.id===id);
+const user=id=>S.users.find(u=>u.id===id);
+const setor=id=>S.setores.find(s=>s.id===id)||{nome:'—'};
+const me=()=>S&&S.sessao?user(S.sessao):null;
+const uNome=id=>(user(id)||{nome:'—'}).nome;
+/* ===================== conexão com o Supabase ===================== */
+// Preencha com os dados do seu projeto (Supabase > Project Settings > API).
+// A chave "anon public" pode ficar no código: quem protege os dados são as regras do banco.
+const CONFIG={url:'https://xicwnpfjyulxojrwtwoq.supabase.co',chave:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhpY3ducGZqeXVseG9qcnd0d29xIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MjM1ODgsImV4cCI6MjExMTI5OTU4OH0.y7Th4ABQuAIntwnqkGfId8wfFgt7cTPqFCw1brm5OBE'};
+const sb=(window.supabase&&/^https:\/\//.test(CONFIG.url))?window.supabase.createClient(CONFIG.url,CONFIG.chave):null;
+const LOGO_SRC='data:image/png;base64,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';
+S={sessao:null,conta:null,setores:[],users:[],itens:[],movs:[],reqs:[],audit:[]};
+function nivel(it){if(it.saldo<=0)return['Zerado','p-crit'];if(it.saldo<=it.min)return['Abaixo do mínimo','p-warn'];return['Normal','p-ok']}
+const baixos=()=>S.itens.filter(i=>i.ativo&&i.saldo<=i.min);
+const up=s=>String(s).toUpperCase();
+const str=v=>v==null?'':String(v);
+async function q(p){const {data,error}=await p;if(error)throw error;return data||[]}
+function msgErro(e){
+  const m=(e&&(e.message||e.error_description))||'Erro inesperado.';
+  const T={'Invalid login credentials':'E-mail ou senha incorretos.','Email not confirmed':'Confirme seu e-mail pelo link que enviamos antes de entrar.','User already registered':'Este e-mail já tem conta. Use Entrar.','Failed to fetch':'Sem conexão com o servidor. Verifique a internet.'};
+  if(/duplicate key.*codigo/.test(m))return 'Já existe um item com esse código.';
+  if(/Password should be/.test(m))return 'A senha precisa ter pelo menos 8 caracteres.';
+  return T[m]||m;
+}
+async function carregar(){
+  const [set,us,gs,its,reqs,ri,rh,movs,aud]=await Promise.all([
+    q(sb.from('setores').select('*').order('nome')),
+    q(sb.from('usuarios').select('*').order('nome')),
+    q(sb.from('gestor_setores').select('*')),
+    q(sb.from('itens').select('*').order('codigo')),
+    q(sb.from('requisicoes').select('*').order('id')),
+    q(sb.from('requisicao_itens').select('*')),
+    q(sb.from('requisicao_historico').select('*').order('id')),
+    q(sb.from('movimentacoes').select('*').order('id',{ascending:false}).limit(5000)),
+    q(sb.from('auditoria').select('*').order('id',{ascending:false}).limit(1000)),
+  ]);
+  S.setores=set.map(s=>({id:str(s.id),nome:s.nome}));
+  S.users=us.map(u=>({id:u.id,nome:u.nome,login:u.email,perfil:u.perfil,setorId:str(u.setor_id),ativo:u.ativo,gerencia:gs.filter(g=>g.usuario_id===u.id).map(g=>str(g.setor_id))}));
+  S.itens=its.map(i=>({id:str(i.id),codigo:i.codigo,descricao:i.descricao,categoria:i.categoria,unidade:i.unidade,min:+i.estoque_min,max:+i.estoque_max,local:i.localizacao||'',custo:+i.custo_medio,saldo:+i.saldo,ativo:i.ativo}));
+  S.reqs=reqs.map(r=>({id:str(r.id),numero:r.numero,solicitanteId:r.solicitante_id,setorId:str(r.setor_id),data:+new Date(r.criada_em),status:up(r.status),justificativa:r.justificativa,aprovadorId:r.aprovador_id,atendenteId:r.atendente_id,
+    itens:ri.filter(x=>x.requisicao_id===r.id).map(x=>({itemId:str(x.item_id),qtd:+x.qtd,atendida:+x.qtd_atendida})),
+    hist:rh.filter(h=>h.requisicao_id===r.id).map(h=>({data:+new Date(h.data),userId:h.usuario_id,acao:h.acao,obs:h.obs||''}))}));
+  S.movs=movs.reverse().map(m=>({id:str(m.id),data:+new Date(m.data),tipo:up(m.tipo),itemId:str(m.item_id),qtd:+m.qtd,saldoApos:+m.saldo_apos,custo:+m.custo_unit,doc:m.documento||'',obs:m.obs||'',fornecedor:m.fornecedor||'',reqId:m.requisicao_id==null?null:str(m.requisicao_id),userId:m.usuario_id}));
+  S.audit=aud.reverse().map(x=>({id:str(x.id),data:+new Date(x.data),userId:x.usuario_id,acao:x.acao,detalhe:x.detalhe||''}));
+}
+async function refresh(msg,w){try{await carregar()}catch(e){toast('Não foi possível atualizar os dados: '+msgErro(e),true)}render();if(msg)toast(msg,w)}
+async function rpc(fn,args,errSel){const {data,error}=await sb.rpc(fn,args);if(error){const m=msgErro(error);if(errSel&&$(errSel))$(errSel).textContent=m;else toast(m,true);return null}return {ok:true,data}}
+
+/* ===================== regras usadas pela tela (o banco confere de novo) ===================== */
+function podeAprovar(r,u=me()){
+  if(!u||r.status!=='PENDENTE'||r.solicitanteId===u.id)return false;
+  return u.perfil==='admin'||(u.perfil==='gestor'&&(u.gerencia||[]).includes(r.setorId));
+}
+function podeAtender(r,u=me()){return ['APROVADA','PARCIAL'].includes(r.status)&&can('req.atender',u)&&r.solicitanteId!==u.id}
+function podeCancelar(r,u=me()){return r.status==='PENDENTE'&&r.solicitanteId===u.id}
+
+/* ===================== interface: navegação ===================== */
+const UI={q:'',cat:'',st:'',tipo:'',itemF:'',per:'30',aud:'',reqEscopo:'todas'};
+const NAV=[
+  {g:'Operação'},
+  {id:'painel',t:'Painel',ok:()=>true},
+  {id:'catalogo',t:'Catálogo',ok:()=>can('cat.ver')},
+  {id:'requisicoes',t:'Requisições',ok:()=>true},
+  {id:'aprovacoes',t:'Aprovações',ok:()=>can('req.aprovar'),b:()=>S.reqs.filter(r=>podeAprovar(r)).length},
+  {id:'atendimento',t:'Atendimento',ok:()=>can('req.atender'),b:()=>S.reqs.filter(r=>podeAtender(r)).length},
+  {id:'entradas',t:'Entradas',ok:()=>can('mov.entrada')},
+  {g:'Controle'},
+  {id:'movimentacoes',t:'Movimentações',ok:()=>can('mov.ver')},
+  {id:'alertas',t:'Estoque mínimo',ok:()=>can('alerta.ver'),b:()=>baixos().length,bc:'b-warn'},
+  {id:'relatorios',t:'Relatórios',ok:()=>can('rel.ver')},
+  {g:'Administração'},
+  {id:'usuarios',t:'Usuários',ok:()=>can('usuarios')},
+  {id:'auditoria',t:'Auditoria',ok:()=>can('auditoria')},
+  {id:'perfis',t:'Perfis de acesso',ok:()=>true},
+];
+function rota(){const h=location.hash.slice(1);const n=NAV.find(x=>x.id===h);return n&&n.ok()?h:'painel'}
+
+function render(){
+  if(!S.conta){$('#app').innerHTML=viewLogin();return}
+  if(!me()||!me().ativo){$('#app').innerHTML=viewAguardando();return}
+  const r=rota();const V=VIEWS[r];
+  let nav='';let pendG=null;
+  NAV.forEach(n=>{if(n.g){pendG=n.g;return}if(!n.ok())return;if(pendG){nav+=`<div class="grp">${pendG}</div>`;pendG=null}
+    const b=n.b?n.b():0;nav+=`<a href="#${n.id}" class="${r===n.id?'on':''}"><span>${n.t}</span>${b?`<span class="badge ${n.bc||''}">${b}</span>`:''}</a>`});
+  const u=me();
+  $('#app').innerHTML=`<div class="shell">
+    <aside class="side">
+      <div class="brand" style="flex-direction:column;align-items:flex-start;gap:8px"><span class="logo" role="img" aria-label="Sistema OCERN"><img src="data:image/png;base64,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" alt=""></span><div><b>Almoxarifado</b><small>Sistema OCERN · V1</small></div>
+        <button class="btn sm sw" data-act="sair">Sair</button></div>
+      <nav class="nav">${nav}</nav>
+      <div class="who"><div><b>${esc(u.nome)}</b><div class="note">${PERFIS[u.perfil].nome} · ${esc(setor(u.setorId).nome)}</div></div>
+        <button class="btn sm" data-act="sair">Sair</button></div>
+    </aside>
+    <main class="main" id="main">${V.main()}</main></div>`;
+}
+function renderPart(){const V=VIEWS[rota()];const p=$('#part');if(p&&V.part)p.innerHTML=V.part()}
+
+/* ===================== login ===================== */
+let modoLogin='entrar';
+function cartao(corpo){return `<div class="login"><div class="lcard" style="max-width:460px"><div class="stripe" style="border-radius:0"></div>
+  <div class="top"><span class="logo lg" style="align-self:flex-start;padding:0" role="img" aria-label="Sistema OCERN"><img src="${LOGO_SRC}" alt=""></span><h1>Almoxarifado</h1></div>${corpo}</div></div>`}
+function viewLogin(){
+  if(!sb)return cartao(`<div class="pb" style="padding:0 24px 24px"><p class="err">O sistema ainda não está ligado ao banco. Preencha CONFIG no início do script com a URL e a chave pública do Supabase.</p></div>`);
+  const m=modoLogin;
+  const txt={entrar:['Entre com seu e-mail e senha.','Entrar'],criar:['Crie sua conta. O administrador libera o acesso e define seu perfil.','Criar conta'],senha:['Informe seu e-mail para receber um link de nova senha.','Enviar link']}[m];
+  return cartao(`<form id="fLogin" style="padding:0 24px 22px;display:flex;flex-direction:column;gap:12px" novalidate>
+    <p class="note" style="margin:0">${txt[0]}</p>
+    ${m==='criar'?'<div class="field"><label for="l-nome">Nome completo</label><input id="l-nome" autocomplete="name"></div>':''}
+    <div class="field"><label for="l-email">E-mail</label><input id="l-email" type="email" autocomplete="email"></div>
+    ${m!=='senha'?`<div class="field"><label for="l-senha">Senha</label><input id="l-senha" type="password" autocomplete="${m==='criar'?'new-password':'current-password'}"></div>`:''}
+    <div class="err" id="l-err"></div>
+    <button class="btn pri" type="submit" style="justify-content:center">${txt[1]}</button>
+    <div class="row" style="justify-content:space-between">
+      ${m!=='entrar'?'<button type="button" class="btn ghost sm" data-act="modo" data-m="entrar">Já tenho conta</button>':'<button type="button" class="btn ghost sm" data-act="modo" data-m="criar">Criar conta</button>'}
+      ${m!=='senha'?'<button type="button" class="btn ghost sm" data-act="modo" data-m="senha">Esqueci a senha</button>':''}</div>
+  </form>`);
+}
+function viewAguardando(){
+  return cartao(`<div style="padding:0 24px 22px;display:flex;flex-direction:column;gap:12px">
+    <p style="margin:0"><b>Sua conta foi criada.</b> Falta o administrador liberar o acesso e definir seu perfil e setor.</p>
+    <p class="note" style="margin:0">Conta: ${esc(S.conta&&S.conta.email)}</p>
+    <div class="row"><button class="btn pri" data-act="recarregar">Verificar de novo</button><button class="btn" data-act="sair">Sair</button></div></div>`);
+}
+function modalNovaSenha(){
+  modal('Definir nova senha',`<div class="field"><label for="ns-1">Nova senha (mínimo 8 caracteres)</label><input id="ns-1" type="password" autocomplete="new-password"></div>
+    <div class="field"><label for="ns-2">Repita a senha</label><input id="ns-2" type="password" autocomplete="new-password"></div><div class="err" id="ns-err"></div>`,
+    `<button class="btn pri" data-act="salvarSenha">Salvar senha</button>`,true);
+}
+
+/* ===================== componentes ===================== */
+const pill=([t,c])=>`<span class="pill ${c}">${t}</span>`;
+const stPill=s=>pill(STATUS[s]);
+function reqsVisiveis(u=me()){
+  if(['almoxarife','admin'].includes(u.perfil))return S.reqs;
+  if(u.perfil==='gestor')return S.reqs.filter(r=>r.solicitanteId===u.id||(u.gerencia||[]).includes(r.setorId));
+  return S.reqs.filter(r=>r.solicitanteId===u.id);
+}
+function tabelaReqs(lista,vazio){
+  if(!lista.length)return `<div class="empty">${vazio}</div>`;
+  return `<div class="tw"><table><thead><tr><th>Número</th><th>Aberta em</th><th>Solicitante</th><th>Setor</th><th>Itens</th><th class="num">Valor estimado</th><th>Situação</th></tr></thead><tbody>
+  ${lista.slice().sort((a,b)=>b.data-a.data).map(r=>`<tr class="click" data-act="verReq" data-id="${r.id}" tabindex="0">
+    <td class="mono">${r.numero}</td><td>${fD(r.data)}</td><td>${esc(uNome(r.solicitanteId))}</td><td>${esc(setor(r.setorId).nome)}</td>
+    <td>${r.itens.map(l=>esc(item(l.itemId).codigo)).join(', ')}</td>
+    <td class="num">${fR(r.itens.reduce((s,l)=>s+l.qtd*item(l.itemId).custo,0))}</td><td>${stPill(r.status)}</td></tr>`).join('')}
+  </tbody></table></div>`;
+}
+function itemOptions(sel){return S.itens.filter(i=>i.ativo).map(i=>`<option value="${i.id}" ${i.id===sel?'selected':''}>${esc(i.codigo)} · ${esc(i.descricao)} (saldo ${fN(i.saldo)} ${i.unidade})</option>`).join('')}
+function toast(msg,w){const d=document.createElement('div');if(w)d.className='w';d.textContent=msg;$('#toast').appendChild(d);setTimeout(()=>d.remove(),4200)}
+function modal(titulo,corpo,rodape,sm){$('#modal').innerHTML=`<div class="ov" data-act="fecharFundo"><div class="md ${sm?'sm':''}" role="dialog" aria-modal="true" aria-label="${esc(titulo)}">
+  <div class="mh"><h2>${titulo}</h2><button class="btn ghost sm" data-act="fechar" aria-label="Fechar">✕</button></div>
+  <div class="mb">${corpo}</div>${rodape?`<div class="mf">${rodape}</div>`:''}</div></div>`;
+  const f=$('#modal input:not([type=hidden]),#modal select,#modal textarea');if(f)f.focus()}
+function fechar(){$('#modal').innerHTML=''}
+async function copiar(texto,titulo){
+  try{await navigator.clipboard.writeText(texto);toast('Copiado. Cole em uma planilha para abrir.')}
+  catch(e){modal(titulo,`<p class="note">Selecione o texto e copie com Ctrl+C.</p><textarea id="cp" class="mono" style="min-height:220px;width:100%;border:1px solid var(--line);border-radius:6px;padding:8px;background:var(--surface2)">${esc(texto)}</textarea>`,'',false);const t=$('#cp');t.focus();t.select()}
+}
+const csv=rows=>rows.map(r=>r.map(c=>{const s=String(c??'');return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(';')).join('\n');
+
+/* ===================== telas ===================== */
+const VIEWS={};
+
+VIEWS.painel={main(){
+  const u=me();const minhas=S.reqs.filter(r=>r.solicitanteId===u.id);
+  const abertas=minhas.filter(r=>['PENDENTE','APROVADA','PARCIAL'].includes(r.status)).length;
+  const aAprovar=S.reqs.filter(r=>podeAprovar(r)).length;
+  const aAtender=S.reqs.filter(r=>podeAtender(r)).length;
+  const valor=S.itens.reduce((s,i)=>s+i.saldo*i.custo,0);
+  const k=[`<a class="kpi" href="#requisicoes"><span>Minhas requisições em aberto</span><b>${abertas}</b></a>`];
+  if(can('req.aprovar'))k.push(`<a class="kpi ${aAprovar?'alert':''}" href="#aprovacoes"><span>Aguardando sua aprovação</span><b>${aAprovar}</b></a>`);
+  if(can('req.atender'))k.push(`<a class="kpi ${aAtender?'alert':''}" href="#atendimento"><span>Aprovadas para atender</span><b>${aAtender}</b></a>`);
+  if(can('alerta.ver'))k.push(`<a class="kpi ${baixos().length?'alert':''}" href="#alertas"><span>Itens no mínimo ou abaixo</span><b>${baixos().length}</b></a>`);
+  if(can('rel.ver'))k.push(`<a class="kpi" href="#relatorios"><span>Valor em estoque</span><b style="font-size:1.25rem;padding-top:6px">${fR(valor)}</b></a>`);
+  if(can('usuarios'))k.push(`<a class="kpi" href="#usuarios"><span>Usuários ativos</span><b>${S.users.filter(x=>x.ativo).length}</b></a>`);
+  const tarefas=[];
+  if(aAprovar)tarefas.push(`<li><a href="#aprovacoes">${aAprovar} requisição(ões) esperando sua decisão</a></li>`);
+  if(aAtender)tarefas.push(`<li><a href="#atendimento">${aAtender} requisição(ões) aprovada(s) para separar e entregar</a></li>`);
+  if(can('alerta.ver')&&baixos().length)tarefas.push(`<li><a href="#alertas">${baixos().length} item(ns) precisam de reposição</a></li>`);
+  if(can('usuarios')){const n=S.users.filter(x=>!x.ativo).length;if(n)tarefas.push(`<li><a href="#usuarios">${n} pessoa(s) aguardando liberação de acesso</a></li>`)}
+  if(!tarefas.length)tarefas.push('<li>Nada pendente com você agora.</li>');
+  let baixo='';
+  if(can('mov.ver')){const ms=S.movs.slice(-8).reverse();baixo=`<div class="panel"><div class="ph"><h2>Últimas movimentações</h2><a href="#movimentacoes">Ver todas</a></div><div class="tw">${tabelaMovs(ms)}</div></div>`}
+  else baixo=`<div class="panel"><div class="ph"><h2>Minhas requisições</h2><button class="btn pri sm" data-act="novaReq">Nova requisição</button></div>${tabelaReqs(minhas.slice(-6),'Você ainda não abriu requisições.')}</div>`;
+  return `<div class="head"><div><h1>Olá, ${esc(u.nome.split(' ')[0])}</h1><p>Você está como <b>${PERFIS[u.perfil].nome}</b> no setor ${esc(setor(u.setorId).nome)}. ${PERFIS[u.perfil].desc}</p></div>
+    <button class="btn pri" data-act="novaReq">Nova requisição</button></div>
+    <div class="kpis">${k.join('')}</div>
+    <div class="panel"><div class="ph"><h2>O que fazer agora</h2></div><div class="pb"><ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px">${tarefas.join('')}</ul></div></div>
+    ${baixo}`;
+}};
+
+VIEWS.catalogo={main(){
+  const cats=[...new Set(S.itens.map(i=>i.categoria))].sort();
+  return `<div class="head"><div><h1>Catálogo de materiais</h1><p>Saldo atual, estoque mínimo e máximo de cada item. ${can('item.editar')?'Clique em um item para ver o kardex.':''}</p></div>
+    <div class="row">${can('item.editar')?'<button class="btn" data-act="itemForm">Novo item</button>':''}<button class="btn pri" data-act="novaReq">Nova requisição</button></div></div>
+    <div class="filt"><input id="f-q" data-f="q" placeholder="Buscar por código ou descrição" value="${esc(UI.q)}" aria-label="Buscar">
+      <select id="f-cat" data-f="cat" aria-label="Categoria"><option value="">Todas as categorias</option>${cats.map(c=>`<option ${UI.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select>
+      <select id="f-st" data-f="st" aria-label="Situação"><option value="">Qualquer situação</option><option value="baixo" ${UI.st==='baixo'?'selected':''}>No mínimo ou abaixo</option><option value="inativo" ${UI.st==='inativo'?'selected':''}>Inativos</option></select></div>
+    <div class="panel" id="part">${this.part()}</div>`;
+},part(){
+  const q=UI.q.toLowerCase();
+  const l=S.itens.filter(i=>(!q||(i.codigo+' '+i.descricao).toLowerCase().includes(q))&&(!UI.cat||i.categoria===UI.cat)&&(UI.st==='inativo'?!i.ativo:i.ativo)&&(UI.st!=='baixo'||i.saldo<=i.min));
+  if(!l.length)return '<div class="empty">Nenhum item encontrado com esses filtros.</div>';
+  const ed=can('item.editar');
+  return `<div class="tw"><table><thead><tr><th>Código</th><th>Descrição</th><th>Categoria</th><th>Local</th><th class="num">Saldo</th><th>Un.</th><th class="num">Mín. / Máx.</th><th>Situação</th><th class="num">Custo médio</th><th></th></tr></thead><tbody>
+  ${l.map(i=>`<tr ${ed?`class="click" data-act="kardex" data-id="${i.id}" tabindex="0"`:''}><td class="mono">${esc(i.codigo)}</td><td>${esc(i.descricao)}</td><td>${esc(i.categoria)}</td><td class="mono">${esc(i.local)}</td>
+    <td class="num"><b>${fN(i.saldo)}</b></td><td>${esc(i.unidade)}</td><td class="num">${fN(i.min)} / ${fN(i.max)}</td><td>${pill(nivel(i))}</td><td class="num">${fR(i.custo)}</td>
+    <td><div class="row" style="flex-wrap:nowrap;gap:6px;justify-content:flex-end">${i.ativo?`<button class="btn sm" data-act="novaReq" data-id="${i.id}">Requisitar</button>`:''}
+    ${ed?`<button class="btn sm" data-act="itemForm" data-id="${i.id}">Editar</button>`:''}${can('mov.ajuste')&&i.ativo?`<button class="btn sm" data-act="ajuste" data-id="${i.id}">Ajustar</button>`:''}</div></td></tr>`).join('')}
+  </tbody></table></div>`;
+}};
+
+VIEWS.requisicoes={main(){
+  const u=me();const esc2=u.perfil==='solicitante'?'Você vê as requisições que abriu.':u.perfil==='gestor'?'Você vê as suas e as dos setores que gerencia.':'Você vê as requisições de todos os setores.';
+  return `<div class="head"><div><h1>Requisições</h1><p>${esc2} Clique em uma linha para ver detalhes e histórico.</p></div><button class="btn pri" data-act="novaReq">Nova requisição</button></div>
+  <div class="filt"><select id="f-rst" data-f="st" aria-label="Situação"><option value="">Todas as situações</option>${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${UI.st===k?'selected':''}>${v[0]}</option>`).join('')}</select></div>
+  <div class="panel" id="part">${this.part()}</div>`;
+},part(){const l=reqsVisiveis().filter(r=>!UI.st||r.status===UI.st||!STATUS[UI.st]);return tabelaReqs(l,'Nenhuma requisição encontrada.')}};
+
+VIEWS.aprovacoes={main(){
+  const u=me();const l=S.reqs.filter(r=>podeAprovar(r));
+  const hist=S.reqs.filter(r=>r.aprovadorId===u.id).sort((a,b)=>b.data-a.data).slice(0,8);
+  return `<div class="head"><div><h1>Aprovações</h1><p>${u.perfil==='admin'?'Como administrador, você pode aprovar requisições de qualquer setor.':'Requisições dos setores que você gerencia: '+(u.gerencia||[]).map(s=>setor(s).nome).join(', ')+'.'} Ninguém aprova a própria requisição.</p></div></div>
+  <div class="panel"><div class="ph"><h2>Aguardando decisão</h2><span class="note">${l.length} requisição(ões)</span></div>${tabelaReqs(l,'Nenhuma requisição aguardando sua aprovação.')}</div>
+  <div class="panel"><div class="ph"><h2>Decididas por você</h2></div>${tabelaReqs(hist,'Você ainda não decidiu nenhuma requisição.')}</div>`;
+}};
+
+VIEWS.atendimento={main(){
+  const l=S.reqs.filter(r=>podeAtender(r));
+  const feitas=S.reqs.filter(r=>r.atendenteId===S.sessao).sort((a,b)=>b.data-a.data).slice(0,8);
+  return `<div class="head"><div><h1>Atendimento</h1><p>Requisições aprovadas pelo gestor. Ao atender, o sistema dá baixa no estoque e registra a saída no kardex. Dá para atender parcialmente quando falta saldo.</p></div></div>
+  <div class="panel"><div class="ph"><h2>Para separar e entregar</h2><span class="note">${l.length} requisição(ões)</span></div>${tabelaReqs(l,'Nenhuma requisição aprovada aguardando atendimento.')}</div>
+  <div class="panel"><div class="ph"><h2>Atendidas por você</h2></div>${tabelaReqs(feitas,'Nada atendido por você ainda.')}</div>`;
+}};
+
+VIEWS.entradas={main(){
+  const ents=S.movs.filter(m=>m.tipo==='ENTRADA').slice(-15).reverse();
+  return `<div class="head"><div><h1>Entradas de material</h1><p>Registre o recebimento conforme a nota fiscal. O custo médio do item é recalculado automaticamente (média ponderada).</p></div></div>
+  <div class="panel"><div class="ph"><h2>Registrar entrada</h2></div><div class="pb">
+    <form id="fEnt" class="form">
+      <div class="field full"><label for="e-item">Item</label><select id="e-item" required>${itemOptions()}</select>${S.itens.length?"":"<span class=\"note\">Cadastre o primeiro item no Catálogo.</span>"}</div>
+      <div class="field"><label for="e-qtd">Quantidade recebida</label><input id="e-qtd" type="number" min="1" step="1" required></div>
+      <div class="field"><label for="e-custo">Custo unitário (R$)</label><input id="e-custo" type="number" min="0" step="0.01" required></div>
+      <div class="field"><label for="e-nf">Nota fiscal</label><input id="e-nf" placeholder="NF 000.000" required></div>
+      <div class="field"><label for="e-forn">Fornecedor</label><input id="e-forn" required></div>
+      <div class="field full"><label for="e-obs">Observação</label><input id="e-obs" placeholder="Opcional"></div>
+      <div class="full row" style="justify-content:space-between"><span class="err" id="e-err"></span><button class="btn pri" type="submit">Registrar entrada</button></div>
+    </form></div></div>
+  <div class="panel"><div class="ph"><h2>Entradas recentes</h2></div><div class="tw">${ents.length?`<table><thead><tr><th>Data</th><th>Item</th><th class="num">Qtd.</th><th class="num">Custo unit.</th><th class="num">Total</th><th>Nota fiscal</th><th>Fornecedor</th><th>Registrado por</th></tr></thead><tbody>
+    ${ents.map(m=>{const i=item(m.itemId);return `<tr><td>${fD(m.data)}</td><td><span class="mono">${esc(i.codigo)}</span> ${esc(i.descricao)}</td><td class="num">${fN(m.qtd)} ${i.unidade}</td><td class="num">${fR(m.custo)}</td><td class="num">${fR(m.qtd*m.custo)}</td><td class="mono">${esc(m.doc)}</td><td>${esc(m.fornecedor)}</td><td>${esc(uNome(m.userId))}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty">Nenhuma entrada.</div>'}</div></div>`;
+}};
+
+function tabelaMovs(ms){
+  if(!ms.length)return '<div class="empty">Nenhuma movimentação no filtro escolhido.</div>';
+  return `<table><thead><tr><th>Data</th><th>Tipo</th><th>Item</th><th class="num">Qtd.</th><th class="num">Saldo após</th><th>Documento</th><th>Observação</th><th>Usuário</th></tr></thead><tbody>
+  ${ms.map(m=>{const i=item(m.itemId);return `<tr><td>${fD(m.data)}</td><td>${pill(TIPOMOV[m.tipo])}</td><td><span class="mono">${esc(i.codigo)}</span> ${esc(i.descricao)}</td>
+  <td class="num" style="color:${m.qtd<0?'var(--crit)':'var(--ok)'}">${m.qtd>0?'+':''}${fN(m.qtd)}</td><td class="num">${fN(m.saldoApos)}</td><td class="mono">${esc(m.doc)}</td><td>${esc(m.obs||m.fornecedor)}</td><td>${esc(uNome(m.userId))}</td></tr>`}).join('')}</tbody></table>`;
+}
+function movsFiltradas(){const lim=UI.per==='tudo'?0:now()-Number(UI.per)*DAY;return S.movs.filter(m=>m.data>=lim&&(!UI.tipo||m.tipo===UI.tipo)&&(!UI.itemF||m.itemId===UI.itemF)).slice().reverse()}
+VIEWS.movimentacoes={main(){
+  return `<div class="head"><div><h1>Movimentações</h1><p>Kardex geral: toda entrada, saída e ajuste, com saldo após cada lançamento. Nenhum lançamento é apagado; correções entram como ajuste.</p></div>
+    <div class="row">${can('mov.ajuste')?'<button class="btn" data-act="ajuste">Ajuste de inventário</button>':''}<button class="btn" data-act="csvMov">Copiar como planilha</button></div></div>
+  <div class="filt"><select id="f-tipo" data-f="tipo" aria-label="Tipo"><option value="">Todos os tipos</option>${Object.entries(TIPOMOV).map(([k,v])=>`<option value="${k}" ${UI.tipo===k?'selected':''}>${v[0]}</option>`).join('')}</select>
+    <select id="f-item" data-f="itemF" aria-label="Item"><option value="">Todos os itens</option>${S.itens.map(i=>`<option value="${i.id}" ${UI.itemF===i.id?'selected':''}>${esc(i.codigo)} · ${esc(i.descricao)}</option>`).join('')}</select>
+    <select id="f-per" data-f="per" aria-label="Período">${[['7','Últimos 7 dias'],['30','Últimos 30 dias'],['90','Últimos 90 dias'],['tudo','Todo o período']].map(([v,t])=>`<option value="${v}" ${UI.per===v?'selected':''}>${t}</option>`).join('')}</select></div>
+  <div class="panel tw" id="part">${this.part()}</div>`;
+},part(){return tabelaMovs(movsFiltradas())}};
+
+function consumo30(itId){const lim=now()-30*DAY;return -S.movs.filter(m=>m.itemId===itId&&m.tipo==='SAIDA'&&m.data>=lim).reduce((s,m)=>s+m.qtd,0)}
+VIEWS.alertas={main(){
+  const l=baixos().sort((a,b)=>a.saldo/a.min-b.saldo/b.min);
+  const tot=l.reduce((s,i)=>s+(i.max-i.saldo)*i.custo,0);
+  return `<div class="head"><div><h1>Estoque mínimo</h1><p>Itens com saldo igual ou menor que o mínimo. A sugestão de compra repõe até o estoque máximo. Cobertura é quantos dias o saldo dura no ritmo de consumo dos últimos 30 dias.</p></div>
+    ${l.length?'<button class="btn" data-act="csvCompra">Copiar lista de compra</button>':''}</div>
+  ${l.length?`<div class="panel"><div class="stripe" style="border-radius:8px 8px 0 0"></div><div class="tw"><table><thead><tr><th>Código</th><th>Descrição</th><th class="num">Saldo</th><th class="num">Mínimo</th><th class="num">Consumo 30 dias</th><th class="num">Cobertura</th><th class="num">Sugestão de compra</th><th class="num">Valor estimado</th><th>Situação</th></tr></thead><tbody>
+  ${l.map(i=>{const c=consumo30(i.id);const cob=c>0?Math.floor(i.saldo/(c/30)):null;return `<tr><td class="mono">${esc(i.codigo)}</td><td>${esc(i.descricao)}</td><td class="num"><b>${fN(i.saldo)}</b> ${i.unidade}</td><td class="num">${fN(i.min)}</td><td class="num">${fN(c)}</td><td class="num">${cob===null?'—':cob+' dias'}</td><td class="num"><b>${fN(i.max-i.saldo)}</b> ${i.unidade}</td><td class="num">${fR((i.max-i.saldo)*i.custo)}</td><td>${pill(nivel(i))}</td></tr>`}).join('')}
+  </tbody></table></div><div class="pb row" style="justify-content:flex-end"><span>Total estimado da reposição: <b>${fR(tot)}</b></span></div></div>`:'<div class="panel"><div class="empty">Todos os itens estão acima do estoque mínimo.</div></div>'}`;
+}};
+
+function barras(pares,fmt){const mx=Math.max(1,...pares.map(p=>p[1]));return pares.map(([n,v])=>`<div class="bar"><span>${esc(n)}</span><div class="tr"><div class="fl" style="width:${(v/mx*100).toFixed(1)}%"></div></div><span class="num">${fmt(v)}</span></div>`).join('')||'<div class="empty">Sem dados no período.</div>'}
+VIEWS.relatorios={main(){
+  return `<div class="head"><div><h1>Relatórios</h1><p>Consumo em valor (quantidade × custo médio no momento da saída).</p></div>
+    <div class="filt"><select id="f-rper" data-f="per" aria-label="Período">${[['30','Últimos 30 dias'],['90','Últimos 90 dias'],['tudo','Todo o período']].map(([v,t])=>`<option value="${v}" ${UI.per===v?'selected':''}>${t}</option>`).join('')}</select></div></div>
+  <div id="part" style="display:flex;flex-direction:column;gap:16px">${this.part()}</div>`;
+},part(){
+  const lim=UI.per==='tudo'||UI.per==='7'?0:now()-Number(UI.per)*DAY;
+  const saidas=S.movs.filter(m=>m.tipo==='SAIDA'&&m.data>=lim);
+  const porSetor={};saidas.forEach(m=>{const r=S.reqs.find(x=>x.id===m.reqId);const n=setor(r?r.setorId:'').nome;porSetor[n]=(porSetor[n]||0)+(-m.qtd*m.custo)});
+  const porCat={};S.itens.forEach(i=>{porCat[i.categoria]=(porCat[i.categoria]||0)+i.saldo*i.custo});
+  const porItem={};saidas.forEach(m=>{porItem[m.itemId]=porItem[m.itemId]||{q:0,v:0};porItem[m.itemId].q+=-m.qtd;porItem[m.itemId].v+=-m.qtd*m.custo});
+  const rank=Object.entries(porItem).sort((a,b)=>b[1].v-a[1].v);const total=rank.reduce((s,r)=>s+r[1].v,0);
+  let acc=0;const abc=rank.map(([id,o])=>{acc+=o.v;const p=acc/total;return {i:item(id),...o,p,cls:p<=.8||acc===o.v?'A':p<=.95?'B':'C'}});
+  const nReq=S.reqs.filter(r=>r.data>=lim);
+  const tempo=nReq.filter(r=>r.status==='ATENDIDA').map(r=>{const a=r.hist.find(h=>h.acao.startsWith('Atendida'));return a?(a.data-r.data)/36e5:null}).filter(x=>x!==null);
+  return `<div class="kpis">
+    <div class="kpi"><span>Requisições abertas no período</span><b>${nReq.length}</b></div>
+    <div class="kpi"><span>Taxa de reprovação</span><b>${nReq.length?Math.round(nReq.filter(r=>r.status==='REPROVADA').length/nReq.length*100):0}%</b></div>
+    <div class="kpi"><span>Tempo médio até a entrega</span><b>${tempo.length?fN(tempo.reduce((a,b)=>a+b,0)/tempo.length):'—'} h</b></div>
+    <div class="kpi"><span>Consumo no período</span><b style="font-size:1.25rem;padding-top:6px">${fR(total)}</b></div></div>
+  <div class="grid2">
+    <div class="panel"><div class="ph"><h2>Consumo por setor</h2></div><div class="pb">${barras(Object.entries(porSetor).sort((a,b)=>b[1]-a[1]),fR)}</div></div>
+    <div class="panel"><div class="ph"><h2>Valor em estoque por categoria</h2><span class="note">Posição atual</span></div><div class="pb">${barras(Object.entries(porCat).sort((a,b)=>b[1]-a[1]),fR)}</div></div>
+  </div>
+  <div class="panel"><div class="ph"><h2>Curva ABC de consumo</h2><div class="row"><span class="note">A: até 80% do valor · B: até 95% · C: restante</span><button class="btn sm" data-act="csvAbc">Copiar como planilha</button></div></div>
+    <div class="tw">${abc.length?`<table><thead><tr><th>Classe</th><th>Código</th><th>Descrição</th><th class="num">Qtd. consumida</th><th class="num">Valor</th><th class="num">% acumulado</th></tr></thead><tbody>
+    ${abc.map(r=>`<tr><td>${pill([r.cls,r.cls==='A'?'p-crit':r.cls==='B'?'p-warn':'p-mut'])}</td><td class="mono">${esc(r.i.codigo)}</td><td>${esc(r.i.descricao)}</td><td class="num">${fN(r.q)} ${r.i.unidade}</td><td class="num">${fR(r.v)}</td><td class="num">${fN(r.p*100)}%</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Sem consumo no período.</div>'}</div></div>`;
+}};
+
+VIEWS.usuarios={main(){
+  return `<div class="head"><div><h1>Usuários</h1><p>Defina o perfil de cada pessoa e, para gestores, quais setores elas aprovam. Usuários desativados não conseguem entrar. Pessoas novas criam a própria conta na tela de entrada e aparecem aqui como inativas até você liberar.</p></div><button class="btn" data-act="recarregar">Atualizar</button></div>
+  <div class="panel tw"><table><thead><tr><th>Nome</th><th>Login</th><th>Perfil</th><th>Setor</th><th>Aprova requisições de</th><th>Situação</th><th></th></tr></thead><tbody>
+  ${S.users.map(u=>`<tr><td>${esc(u.nome)}</td><td class="mono">${esc(u.login)}</td><td>${PERFIS[u.perfil].nome}</td><td>${esc(setor(u.setorId).nome)}</td><td>${u.perfil==='admin'?'Todos':u.perfil==='gestor'?(u.gerencia||[]).map(s=>esc(setor(s).nome)).join(', '):'—'}</td>
+  <td>${u.ativo?pill(['Ativo','p-ok']):pill(['Aguardando liberação','p-warn'])}</td><td><button class="btn sm" data-act="userForm" data-id="${u.id}">Editar</button></td></tr>`).join('')}</tbody></table></div>`;
+}};
+
+VIEWS.auditoria={main(){
+  return `<div class="head"><div><h1>Auditoria</h1><p>Registro permanente de quem fez o quê e quando. Não pode ser editado.</p></div></div>
+  <div class="filt"><input id="f-aud" data-f="aud" placeholder="Filtrar por ação, usuário ou detalhe" value="${esc(UI.aud)}" aria-label="Filtrar auditoria"></div>
+  <div class="panel tw" id="part">${this.part()}</div>`;
+},part(){
+  const q=UI.aud.toLowerCase();const l=S.audit.filter(a=>!q||(a.acao+' '+a.detalhe+' '+uNome(a.userId)).toLowerCase().includes(q)).slice().reverse().slice(0,300);
+  return l.length?`<table><thead><tr><th>Data</th><th>Usuário</th><th>Ação</th><th>Detalhe</th></tr></thead><tbody>${l.map(a=>`<tr><td>${fD(a.data)}</td><td>${esc(uNome(a.userId))}</td><td>${esc(a.acao)}</td><td>${esc(a.detalhe)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Nenhum registro.</div>';
+}};
+
+VIEWS.perfis={main(){
+  const ps=Object.keys(PERFIS);
+  return `<div class="head"><div><h1>Perfis de acesso</h1><p>A hierarquia vai do solicitante ao administrador. O almoxarife não aprova e o gestor não dá baixa no estoque: quem pede, quem autoriza e quem entrega são pessoas diferentes (segregação de funções).</p></div></div>
+  <div class="kpis">${ps.map(p=>`<div class="kpi"><span>Nível ${PERFIS[p].nivel}</span><b style="font-size:1.1rem">${PERFIS[p].nome}</b><span>${PERFIS[p].desc}</span></div>`).join('')}</div>
+  <div class="panel tw"><table class="mx"><thead><tr><th>Permissão</th>${ps.map(p=>`<th>${PERFIS[p].nome}</th>`).join('')}</tr></thead><tbody>
+  ${PERM.map(([,t,r])=>`<tr><td>${t}</td>${ps.map(p=>r.includes(p)?'<td class="yes" aria-label="sim">✓</td>':'<td class="no" aria-label="não">—</td>').join('')}</tr>`).join('')}</tbody></table></div>`;
+}};
+
+/* ===================== modais ===================== */
+function linhaReq(sel,q){return `<div class="row lr" style="flex-wrap:nowrap"><select class="lr-item" aria-label="Item" style="flex:1;min-width:0;border:1px solid var(--line);border-radius:6px;padding:7px;background:var(--surface)">${itemOptions(sel)}</select>
+  <input class="qty lr-qtd" type="number" min="1" step="1" value="${q||1}" aria-label="Quantidade"><button type="button" class="btn sm ghost" data-act="rmLinha" aria-label="Remover linha">✕</button></div>`}
+function modalNovaReq(itemId){
+  const u=me();
+  modal('Nova requisição',`<p class="note" style="margin:0">Solicitante: <b>${esc(u.nome)}</b> · Setor: <b>${esc(setor(u.setorId).nome)}</b>. A requisição vai para aprovação do gestor do setor.</p>
+    <div class="field"><label>Itens e quantidades</label><div id="linhas" style="display:flex;flex-direction:column;gap:8px">${linhaReq(itemId)}</div>
+    <div><button type="button" class="btn sm" data-act="addLinha">Adicionar item</button></div></div>
+    <div class="field"><label for="r-just">Justificativa</label><textarea id="r-just" placeholder="Para que o material será usado"></textarea></div>
+    <div class="err" id="r-err"></div>`,
+  `<button class="btn" data-act="fechar">Cancelar</button><button class="btn pri" data-act="salvarReq">Enviar para aprovação</button>`);
+}
+function modalReq(id){
+  const r=S.reqs.find(x=>x.id===id);const ap=podeAprovar(r),at=podeAtender(r),ca=podeCancelar(r);
+  const linhas=r.itens.map((l,i)=>{const it=item(l.itemId);const rest=l.qtd-l.atendida;const sug=Math.max(0,Math.min(rest,it.saldo));
+    return `<tr><td><span class="mono">${esc(it.codigo)}</span> ${esc(it.descricao)}</td><td class="num">${fN(l.qtd)} ${it.unidade}</td><td class="num">${fN(l.atendida)}</td><td class="num" style="${it.saldo<rest?'color:var(--crit)':''}">${fN(it.saldo)}</td>
+    ${at?`<td class="num"><input class="qty at-q" data-i="${i}" type="number" min="0" max="${Math.min(rest,it.saldo)}" value="${sug}" aria-label="Quantidade a entregar de ${esc(it.codigo)}" ${rest<=0?'disabled':''}></td>`:''}</tr>`}).join('');
+  const faltaSaldo=at&&r.itens.some(l=>item(l.itemId).saldo<l.qtd-l.atendida);
+  modal(`Requisição <span class="mono">${r.numero}</span>`,`
+    <div class="row" style="justify-content:space-between">${stPill(r.status)}<span class="note">Aberta em ${fD(r.data)}</span></div>
+    <div class="dl"><div><span>Solicitante</span>${esc(uNome(r.solicitanteId))}</div><div><span>Setor</span>${esc(setor(r.setorId).nome)}</div>
+      <div><span>Valor estimado</span>${fR(r.itens.reduce((s,l)=>s+l.qtd*item(l.itemId).custo,0))}</div></div>
+    <div><span class="note">Justificativa</span><div>${esc(r.justificativa)||'<span class="muted">Sem justificativa</span>'}</div></div>
+    <div class="tw" style="border:1px solid var(--line);border-radius:8px"><table><thead><tr><th>Item</th><th class="num">Pedido</th><th class="num">Entregue</th><th class="num">Saldo atual</th>${at?'<th class="num">Entregar agora</th>':''}</tr></thead><tbody>${linhas}</tbody></table></div>
+    ${faltaSaldo?'<p class="note" style="margin:0;color:var(--warn)">Saldo insuficiente para parte dos itens. O atendimento parcial deixa a requisição aberta para completar depois da próxima entrada.</p>':''}
+    ${ap||at||(r.status==='PARCIAL'&&can('req.atender'))?`<div class="field"><label for="r-obs">${ap?'Parecer (obrigatório para reprovar)':'Observação'}</label><textarea id="r-obs"></textarea></div>`:''}
+    <div><h3 style="margin-bottom:8px">Histórico</h3><ul class="timeline">${r.hist.map(h=>`<li><span class="dot"></span><div><b>${esc(h.acao)}</b> · ${esc(uNome(h.userId))}<div class="note">${fD(h.data)}${h.obs?' · '+esc(h.obs):''}</div></div></li>`).join('')}</ul></div>
+    ${!ap&&r.status==='PENDENTE'&&r.solicitanteId===S.sessao?'<p class="note" style="margin:0">Aguardando o gestor do setor. Você não pode aprovar a própria requisição.</p>':''}
+    ${['APROVADA','PARCIAL'].includes(r.status)&&can('req.atender')&&r.solicitanteId===S.sessao?'<p class="note" style="margin:0">Outro almoxarife ou o administrador precisa atender, porque você é o solicitante.</p>':''}
+    <div class="err" id="r-err"></div>`,
+  [ca?`<button class="btn dng" data-act="cancReq" data-id="${r.id}">Cancelar requisição</button>`:'',
+   r.status==='PARCIAL'&&can('req.atender')?`<button class="btn" data-act="encReq" data-id="${r.id}">Encerrar sem o restante</button>`:'',
+   ap?`<button class="btn dng" data-act="repReq" data-id="${r.id}">Reprovar</button><button class="btn pri" data-act="aprReq" data-id="${r.id}">Aprovar</button>`:'',
+   at?`<button class="btn pri" data-act="atdReq" data-id="${r.id}">Confirmar entrega e dar baixa</button>`:'',
+   `<button class="btn" data-act="fechar">Fechar</button>`].join(''));
+}
+function modalItem(id){
+  const i=id?item(id):{codigo:'',descricao:'',categoria:'',unidade:'UN',min:0,max:0,local:'',ativo:true};
+  const cats=[...new Set(S.itens.map(x=>x.categoria))];
+  modal(id?'Editar item':'Novo item',`<form class="form" id="fItem" onsubmit="return false">
+    <div class="field"><label for="i-cod">Código</label><input id="i-cod" value="${esc(i.codigo)}" placeholder="EXP-010"></div>
+    <div class="field"><label for="i-cat">Categoria</label><input id="i-cat" list="cats" value="${esc(i.categoria)}"><datalist id="cats">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
+    <div class="field full"><label for="i-desc">Descrição</label><input id="i-desc" value="${esc(i.descricao)}"></div>
+    <div class="field"><label for="i-un">Unidade</label><select id="i-un">${['UN','CX','PCT','RES','FR','FD','PAR','KG','L','M','RL'].map(u=>`<option ${i.unidade===u?'selected':''}>${u}</option>`).join('')}</select></div>
+    <div class="field"><label for="i-loc">Localização (rua-prateleira-posição)</label><input id="i-loc" value="${esc(i.local)}" placeholder="A-01-05"></div>
+    <div class="field"><label for="i-min">Estoque mínimo</label><input id="i-min" type="number" min="0" value="${i.min}"></div>
+    <div class="field"><label for="i-max">Estoque máximo</label><input id="i-max" type="number" min="0" value="${i.max}"></div>
+    ${id?`<div class="field full"><label><input type="checkbox" id="i-atv" ${i.ativo?'checked':''}> Item ativo (inativos não aparecem para requisição)</label></div>`:''}
+    <p class="note full" style="margin:0">O saldo não é editado aqui. Ele muda só por entrada, saída ou ajuste de inventário.</p>
+    <div class="err full" id="i-err"></div></form>`,
+  `<button class="btn" data-act="fechar">Cancelar</button><button class="btn pri" data-act="salvarItem" data-id="${id||''}">Salvar</button>`);
+}
+function modalAjuste(id){
+  modal('Ajuste de inventário',`<div class="field"><label for="a-item">Item</label><select id="a-item">${itemOptions(id)}</select></div>
+    <div class="form"><div class="field"><label>Saldo no sistema</label><div id="a-sis" style="padding:7px 0;font-weight:600"></div></div>
+      <div class="field"><label for="a-cont">Quantidade contada</label><input id="a-cont" type="number" min="0" step="1"></div>
+      <div class="field"><label>Diferença</label><div id="a-dif" style="padding:7px 0;font-weight:600">—</div></div></div>
+    <div class="field"><label for="a-mot">Motivo</label><select id="a-mot"><option>Inventário periódico</option><option>Avaria</option><option>Vencimento</option><option>Extravio</option><option>Correção de lançamento</option></select></div>
+    <div class="field"><label for="a-obs">Justificativa</label><textarea id="a-obs" placeholder="Obrigatória. Ex.: contagem de 26/11 com o supervisor"></textarea></div>
+    <div class="err" id="a-err"></div>`,
+  `<button class="btn" data-act="fechar">Cancelar</button><button class="btn pri" data-act="salvarAjuste">Registrar ajuste</button>`,true);
+  const upd=()=>{const it=item($('#a-item').value);$('#a-sis').textContent=fN(it.saldo)+' '+it.unidade;const c=$('#a-cont').value;$('#a-dif').textContent=c===''?'—':((c-it.saldo>0?'+':'')+fN(c-it.saldo));};
+  $('#a-item').onchange=upd;$('#a-cont').oninput=upd;upd();
+}
+function modalKardex(id){
+  const it=item(id);const ms=S.movs.filter(m=>m.itemId===id).slice().reverse();
+  modal(`Kardex · <span class="mono">${esc(it.codigo)}</span>`,`<div class="dl"><div><span>Descrição</span>${esc(it.descricao)}</div><div><span>Saldo</span>${fN(it.saldo)} ${it.unidade}</div><div><span>Custo médio</span>${fR(it.custo)}</div><div><span>Local</span><span class="mono">${esc(it.local)}</span></div></div>
+    <div class="tw" style="border:1px solid var(--line);border-radius:8px">${tabelaMovs(ms)}</div>`,
+  `${can('mov.ajuste')?`<button class="btn" data-act="ajuste" data-id="${id}">Ajustar saldo</button>`:''}<button class="btn" data-act="itemForm" data-id="${id}">Editar item</button><button class="btn pri" data-act="fechar">Fechar</button>`);
+}
+function modalUser(id){
+  const u=id?user(id):{nome:'',login:'',perfil:'solicitante',setorId:'',gerencia:[],ativo:true};
+  modal(id?'Editar usuário':'Novo usuário',`<div class="form">
+    <div class="field"><label for="u-nome">Nome</label><input id="u-nome" value="${esc(u.nome)}"></div>
+    <div class="field"><label for="u-login">E-mail</label><input id="u-login" value="${esc(u.login)}" disabled></div>
+    <div class="field"><label for="u-perfil">Perfil</label><select id="u-perfil">${Object.entries(PERFIS).map(([k,v])=>`<option value="${k}" ${u.perfil===k?'selected':''}>${v.nome}</option>`).join('')}</select></div>
+    <div class="field"><label for="u-setor">Setor</label><select id="u-setor">${S.setores.map(s=>`<option value="${s.id}" ${u.setorId===s.id?'selected':''}>${esc(s.nome)}</option>`).join('')}</select></div>
+    <div class="field full" id="u-gwrap"><label>Aprova requisições dos setores</label><div class="row">${S.setores.filter(s=>s.id!=='alx').map(s=>`<label class="row" style="gap:4px"><input type="checkbox" class="u-g" value="${s.id}" ${(u.gerencia||[]).includes(s.id)?'checked':''}> ${esc(s.nome)}</label>`).join('')}</div></div>
+    <div class="field full"><label><input type="checkbox" id="u-atv" ${u.ativo?'checked':''}> Usuário ativo</label></div></div>
+    <div class="err" id="u-err"></div>`,
+  `<button class="btn" data-act="fechar">Cancelar</button><button class="btn pri" data-act="salvarUser" data-id="${id||''}">Salvar</button>`);
+  const g=()=>{$('#u-gwrap').hidden=$('#u-perfil').value!=='gestor'};$('#u-perfil').onchange=g;g();
+}
+function confirmar(titulo,texto,rotulo,fn){window.__conf=fn;modal(titulo,`<p style="margin:0">${texto}</p>`,`<button class="btn" data-act="fechar">Voltar</button><button class="btn dng" data-act="conf">${rotulo}</button>`,true)}
+
+/* ===================== ações ===================== */
+const err=(id,m)=>{$(id).textContent=m;return false};
+const ACT={
+  modo:d=>{modoLogin=d.m;render();const f=$('#l-email');if(f)f.focus()},
+  sair:async()=>{try{await sb.auth.signOut()}catch(e){}S.conta=null;S.sessao=null;modoLogin='entrar';render()},
+  recarregar:()=>refresh(),
+  salvarSenha:async()=>{const a=$('#ns-1').value,b=$('#ns-2').value;if(a.length<8)return err('#ns-err','A senha precisa ter pelo menos 8 caracteres.');if(a!==b)return err('#ns-err','As senhas não conferem.');
+    const {error}=await sb.auth.updateUser({password:a});if(error)return err('#ns-err',msgErro(error));fechar();toast('Senha alterada.')},
+  conf:()=>{const f=window.__conf;window.__conf=null;return f&&f()},
+  fechar,fecharFundo:(d,el,e)=>{if(e.target===el)fechar()},
+  novaReq:d=>modalNovaReq(d.id),
+  addLinha:()=>$('#linhas').insertAdjacentHTML('beforeend',linhaReq()),
+  rmLinha:(d,el)=>{if(document.querySelectorAll('.lr').length>1)el.closest('.lr').remove()},
+  salvarReq:async()=>{
+    const m={};document.querySelectorAll('.lr').forEach(l=>{const id=l.querySelector('.lr-item').value;const q=Number(l.querySelector('.lr-qtd').value);if(id&&q>0)m[id]=(m[id]||0)+q});
+    const linhas=Object.entries(m).map(([itemId,qtd])=>({item_id:Number(itemId),qtd}));
+    if(!linhas.length)return err('#r-err','Informe ao menos um item com quantidade maior que zero.');
+    const just=$('#r-just').value.trim();if(just.length<5)return err('#r-err','Escreva uma justificativa curta para o gestor avaliar.');
+    const r=await rpc('criar_requisicao',{p_itens:linhas,p_justificativa:just},'#r-err');if(!r)return;
+    fechar();await refresh(`Requisição ${r.data} enviada para aprovação.`);
+  },
+  verReq:d=>modalReq(d.id),
+  aprReq:async d=>{const r=S.reqs.find(x=>x.id===d.id);if(!await rpc('decidir_requisicao',{p_id:Number(d.id),p_aprovar:true,p_parecer:$('#r-obs').value.trim()},'#r-err'))return;fechar();await refresh(`${r.numero} aprovada. Já aparece para o almoxarifado atender.`)},
+  repReq:async d=>{const r=S.reqs.find(x=>x.id===d.id);const o=$('#r-obs').value.trim();if(o.length<5)return err('#r-err','Escreva o motivo da reprovação no parecer.');
+    if(!await rpc('decidir_requisicao',{p_id:Number(d.id),p_aprovar:false,p_parecer:o},'#r-err'))return;fechar();await refresh(`${r.numero} reprovada.`)},
+  cancReq:d=>{const r=S.reqs.find(x=>x.id===d.id);confirmar('Cancelar requisição',`Cancelar a ${r.numero}? Ela sai da fila de aprovação.`,'Cancelar requisição',async()=>{if(!await rpc('cancelar_requisicao',{p_id:Number(r.id)}))return;fechar();await refresh(`${r.numero} cancelada.`)})},
+  encReq:async d=>{const r=S.reqs.find(x=>x.id===d.id);const o=$('#r-obs').value.trim();if(o.length<5)return err('#r-err','Explique na observação por que o restante não será entregue.');
+    if(!await rpc('encerrar_requisicao',{p_id:Number(d.id),p_obs:o},'#r-err'))return;fechar();await refresh(`${r.numero} encerrada.`)},
+  atdReq:async d=>{const r=S.reqs.find(x=>x.id===d.id);if(!podeAtender(r))return;
+    const qs=r.itens.map((l,i)=>{const el=document.querySelector(`.at-q[data-i="${i}"]`);return el?Number(el.value||'0'):0});
+    for(let i=0;i<qs.length;i++){const l=r.itens[i],it=item(l.itemId);if(qs[i]<0||isNaN(qs[i]))return err('#r-err','Quantidade inválida.');if(qs[i]>it.saldo)return err('#r-err',`${it.codigo}: saldo disponível é ${fN(it.saldo)}.`);if(qs[i]>l.qtd-l.atendida)return err('#r-err',`${it.codigo}: não dá para entregar mais do que o pedido.`)}
+    if(!qs.some(q=>q>0))return err('#r-err','Informe ao menos uma quantidade para entregar.');
+    const ob=($('#r-obs')||{}).value||'';
+    if(!await rpc('atender_requisicao',{p_id:Number(r.id),p_qtds:r.itens.map((l,i)=>({item_id:Number(l.itemId),qtd:qs[i]})),p_obs:ob},'#r-err'))return;
+    fechar();await refresh(`${r.numero}: saída registrada no estoque.`);
+    r.itens.forEach((l,i)=>{const it=item(l.itemId);if(qs[i]>0&&it&&it.saldo<=it.min)toast(`${it.codigo} chegou a ${fN(it.saldo)} ${it.unidade}, no estoque mínimo ou abaixo.`,true)});
+  },
+  itemForm:d=>modalItem(d.id),
+  salvarItem:async d=>{
+    const v={codigo:$('#i-cod').value.trim().toUpperCase(),descricao:$('#i-desc').value.trim(),categoria:$('#i-cat').value.trim(),unidade:$('#i-un').value,localizacao:$('#i-loc').value.trim().toUpperCase(),estoque_min:Number($('#i-min').value),estoque_max:Number($('#i-max').value)};
+    if(!v.codigo||!v.descricao||!v.categoria)return err('#i-err','Código, descrição e categoria são obrigatórios.');
+    if(S.itens.some(i=>i.codigo===v.codigo&&i.id!==d.id))return err('#i-err','Já existe um item com esse código.');
+    if(v.estoque_min<0||v.estoque_max<=0||v.estoque_min>v.estoque_max)return err('#i-err','O estoque máximo precisa ser maior que zero e não menor que o mínimo.');
+    let res;
+    if(d.id){v.ativo=$('#i-atv').checked;res=await sb.from('itens').update(v).eq('id',Number(d.id))}
+    else res=await sb.from('itens').insert(v);
+    if(res.error)return err('#i-err',msgErro(res.error));
+    await sb.rpc('auditar',{a:d.id?'Item alterado':'Item cadastrado',d:v.codigo+' · '+v.descricao+' · mín '+v.estoque_min+'/máx '+v.estoque_max});
+    fechar();await refresh('Item salvo.');
+  },
+  ajuste:d=>modalAjuste(d.id),
+  salvarAjuste:async()=>{
+    const it=item($('#a-item').value);const c=$('#a-cont').value;const obs=$('#a-obs').value.trim();
+    if(c===''||Number(c)<0)return err('#a-err','Informe a quantidade contada.');
+    if(Number(c)===it.saldo)return err('#a-err','A contagem bate com o sistema. Não há ajuste a fazer.');
+    if(obs.length<5)return err('#a-err','A justificativa é obrigatória em ajustes.');
+    if(!await rpc('ajustar_inventario',{p_item:Number(it.id),p_contado:Number(c),p_motivo:$('#a-mot').value,p_obs:obs},'#a-err'))return;
+    fechar();await refresh(`Ajuste registrado em ${it.codigo}.`);
+  },
+  kardex:(d,el,e)=>{if(e.target.closest('button'))return;modalKardex(d.id)},
+  userForm:d=>modalUser(d.id),
+  salvarUser:async d=>{
+    const v={nome:$('#u-nome').value.trim(),perfil:$('#u-perfil').value,setor_id:Number($('#u-setor').value)||null,ativo:$('#u-atv').checked};
+    const ger=v.perfil==='gestor'?[...document.querySelectorAll('.u-g:checked')].map(x=>Number(x.value)):[];
+    if(!v.nome)return err('#u-err','O nome é obrigatório.');
+    if(v.ativo&&!v.setor_id)return err('#u-err','Escolha o setor antes de liberar o acesso.');
+    if(v.perfil==='gestor'&&!ger.length)return err('#u-err','Marque ao menos um setor que o gestor aprova.');
+    if(d.id===S.sessao&&(v.perfil!=='admin'||!v.ativo))return err('#u-err','Você não pode tirar o próprio acesso de administrador.');
+    const antes=user(d.id);
+    let res=await sb.from('usuarios').update(v).eq('id',d.id);if(res.error)return err('#u-err',msgErro(res.error));
+    res=await sb.from('gestor_setores').delete().eq('usuario_id',d.id);if(res.error)return err('#u-err',msgErro(res.error));
+    if(ger.length){res=await sb.from('gestor_setores').insert(ger.map(s=>({usuario_id:d.id,setor_id:s})));if(res.error)return err('#u-err',msgErro(res.error))}
+    await sb.rpc('auditar',{a:'Usuário alterado',d:`${v.nome} · perfil ${PERFIS[antes.perfil].nome} → ${PERFIS[v.perfil].nome}${v.ativo?(antes.ativo?'':' · acesso liberado'):' · desativado'}`});
+    fechar();await refresh('Usuário salvo.');
+  },
+  csvMov:()=>copiar(csv([['Data','Tipo','Código','Descrição','Quantidade','Saldo após','Documento','Observação','Usuário'],...movsFiltradas().map(m=>{const i=item(m.itemId);return [fD(m.data),TIPOMOV[m.tipo][0],i.codigo,i.descricao,String(m.qtd).replace('.',','),m.saldoApos,m.doc,m.obs||m.fornecedor,uNome(m.userId)]})]),'Movimentações'),
+  csvCompra:()=>copiar(csv([['Código','Descrição','Unidade','Saldo','Mínimo','Máximo','Comprar','Valor estimado'],...baixos().map(i=>[i.codigo,i.descricao,i.unidade,i.saldo,i.min,i.max,i.max-i.saldo,((i.max-i.saldo)*i.custo).toFixed(2).replace('.',',')])]),'Lista de compra'),
+  csvAbc:()=>{const t=$('#part table');if(!t)return;copiar([...t.querySelectorAll('tr')].map(tr=>[...tr.children].map(c=>c.textContent.trim()).join(';')).join('\n'),'Curva ABC')},
+};
+document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(!a||a.disabled)return;const f=ACT[a.dataset.act];if(!f)return;if(a.tagName==='A')e.preventDefault();
+  const r=f(a.dataset,a,e);if(r&&r.then){a.disabled=true;r.catch(er=>toast(msgErro(er),true)).finally(()=>{a.disabled=false})}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal').innerHTML)fechar();if(e.key==='Enter'&&e.target.matches('tr[data-act]'))e.target.click()});
+document.addEventListener('submit',async e=>{
+  if(e.target.id==='fLogin'){e.preventDefault();const bt=e.target.querySelector('[type=submit]');const em=$('#l-email').value.trim();const se=$('#l-senha')?$('#l-senha').value:'';const base=location.href.split('#')[0];
+    if(!/^\S+@\S+\.\S+$/.test(em))return err('#l-err','Informe um e-mail válido.');
+    if(modoLogin!=='senha'&&se.length<(modoLogin==='criar'?8:1))return err('#l-err',modoLogin==='criar'?'A senha precisa ter pelo menos 8 caracteres.':'Informe a senha.');
+    bt.disabled=true;$('#l-err').textContent='';
+    try{
+      if(modoLogin==='entrar'){const {data,error}=await sb.auth.signInWithPassword({email:em,password:se});if(error)throw error;location.hash='painel';await entrarSessao(data.session)}
+      else if(modoLogin==='criar'){const nome=$('#l-nome').value.trim();if(nome.length<3)throw {message:'Informe seu nome completo.'};
+        const {data,error}=await sb.auth.signUp({email:em,password:se,options:{data:{nome},emailRedirectTo:base}});if(error)throw error;
+        if(data.session)await entrarSessao(data.session);else{modoLogin='entrar';render();toast('Conta criada. Abra o link que enviamos para o seu e-mail e depois entre.')}}
+      else{const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:base});if(error)throw error;toast('Se o e-mail estiver cadastrado, chegará um link para criar uma nova senha.')}
+    }catch(er){if($('#l-err'))$('#l-err').textContent=msgErro(er)}finally{bt.disabled=false}
+    return}
+  if(e.target.id!=='fEnt')return;e.preventDefault();
+  const it=item($('#e-item').value);const q=Number($('#e-qtd').value);const c=Number($('#e-custo').value);const nf=$('#e-nf').value.trim();const fo=$('#e-forn').value.trim();
+  if(!(q>0))return err('#e-err','Quantidade precisa ser maior que zero.');if($('#e-custo').value===''||!(c>=0))return err('#e-err','Informe o custo unitário.');if(!nf||!fo)return err('#e-err','Nota fiscal e fornecedor são obrigatórios.');
+  const bt=e.target.querySelector('[type=submit]');bt.disabled=true;
+  const r=await rpc('registrar_entrada',{p_item:Number(it.id),p_qtd:q,p_custo:c,p_nf:nf,p_fornecedor:fo,p_obs:$('#e-obs').value.trim()},'#e-err');bt.disabled=false;if(!r)return;
+  await refresh(`Entrada registrada em ${it.codigo}.`);
+});
+document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.f;if(!f)return;UI[f]=e.target.value;renderPart()});
+window.addEventListener('hashchange',()=>{UI.st='';render();window.scrollTo(0,0);if(me())refresh()});
+// atualiza sozinho a cada minuto, sem atrapalhar quem está digitando
+setInterval(()=>{if(me()&&document.visibilityState==='visible'&&!$('#modal').innerHTML&&!document.activeElement.matches('input,select,textarea'))refresh()},60000);
+
+async function entrarSessao(ses){S.conta=ses?ses.user:null;S.sessao=ses?ses.user.id:null;if(ses){try{await carregar()}catch(e){toast(msgErro(e),true)}}render()}
+async function iniciar(){
+  if(!sb){render();return}
+  $('#app').innerHTML='<div class="login"><p class="note">Carregando…</p></div>';
+  sb.auth.onAuthStateChange((ev)=>{if(ev==='PASSWORD_RECOVERY')setTimeout(modalNovaSenha,300)});
+  const {data}=await sb.auth.getSession();await entrarSessao(data.session);
+}
+iniciar();
+</script>
