@@ -59,6 +59,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .badge.b-warn{background:var(--warn)}
 .who{margin-top:auto;border-top:1px solid var(--line);padding:12px 6px 0;display:flex;flex-direction:column;gap:8px}
 .who b{font-size:.9rem}
+.credito{margin-top:auto;padding-top:12px;font-size:.75rem;color:var(--muted);text-align:center;opacity:.85}
+.login .credito{margin-top:0;padding-top:0}
 .main{padding-block:22px 48px;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px));min-width:0;display:flex;flex-direction:column;gap:18px;max-width:1240px}
 .head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
 .head p{margin:4px 0 0;color:var(--muted);max-width:70ch}
@@ -124,7 +126,7 @@ a.kpi:hover{border-color:var(--accent)}
 .stripe{height:5px;background:linear-gradient(90deg,var(--accent) 0 60%,var(--brand-mid) 60% 85%,var(--brand-soft) 85%);border-radius:3px}
 
 /* login */
-.login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding-block:32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.login{min-height:100vh;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;padding-block:32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .lcard{width:100%;max-width:760px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
 .lcard .top{padding:24px 24px 18px;display:flex;flex-direction:column;gap:8px}
 .lcard .top p{margin:0;color:var(--muted);max-width:62ch}
@@ -226,6 +228,7 @@ const TIPOMOV={ENTRADA:['Entrada','p-ok'],SAIDA:['Saída','p-info'],AJUSTE:['Aju
 const item=id=>S.itens.find(i=>i.id===id);
 const user=id=>S.users.find(u=>u.id===id);
 const setor=id=>S.setores.find(s=>s.id===id)||{nome:'—'};
+const CREDITO='<footer class="credito">Desenvolvido por Alternativa Tecnologia</footer>';
 const me=()=>S&&S.sessao?user(S.sessao):null;
 const uNome=id=>(user(id)||{nome:'—'}).nome;
 /* ===================== conexão com o Supabase ===================== */
@@ -316,13 +319,13 @@ function render(){
       <div class="who"><div><b>${esc(u.nome)}</b><div class="note">${PERFIS[u.perfil].nome} · ${esc(setor(u.setorId).nome)}</div></div>
         <button class="btn sm" data-act="sair">Sair</button></div>
     </aside>
-    <main class="main" id="main">${V.main()}</main></div>`;
+    <main class="main" id="main">${V.main()}${CREDITO}</main></div>`;
 }
 function renderPart(){const V=VIEWS[rota()];const p=$('#part');if(p&&V.part)p.innerHTML=V.part()}
 
 /* ===================== login ===================== */
 let modoLogin='entrar';
-function cartao(corpo){return `<div class="login"><div class="lcard" style="max-width:460px"><div class="lhead"><span class="logo lg" role="img" aria-label="Sistema OCERN">${LOGO_SVG}</span><h1>Almoxarifado</h1></div><div class="stripe" style="border-radius:0;margin-bottom:22px"></div>${corpo}</div></div>`}
+function cartao(corpo){return `<div class="login"><div class="lcard" style="max-width:460px"><div class="lhead"><span class="logo lg" role="img" aria-label="Sistema OCERN">${LOGO_SVG}</span><h1>Almoxarifado</h1></div><div class="stripe" style="border-radius:0;margin-bottom:22px"></div>${corpo}</div>${CREDITO}</div>`}
 function viewLogin(){
   if(!sb)return cartao(`<div class="pb" style="padding:0 24px 24px"><p class="err">O sistema ainda não está ligado ao banco. Preencha CONFIG no início do script com a URL e a chave pública do Supabase.</p></div>`);
   const m=modoLogin;
