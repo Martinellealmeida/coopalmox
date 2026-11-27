@@ -101,6 +101,10 @@ a.kpi:hover{border-color:var(--accent)}
 .field{display:flex;flex-direction:column;gap:4px;min-width:0}
 .field label{font-size:.8rem;font-weight:600;color:var(--muted)}
 .field input,.field select,.field textarea,.filt input,.filt select{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:7px 9px;width:100%}
+[hidden]{display:none!important}
+.field input[type=checkbox]{width:18px;height:18px;padding:0;margin:0;flex:none;accent-color:var(--accent);cursor:pointer}
+.chk{display:flex;align-items:center;gap:8px;font-size:.9rem!important;font-weight:500!important;color:var(--ink)!important;cursor:pointer}
+.chkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px 16px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--surface2)}
 .field textarea{min-height:70px;resize:vertical}
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
 .form .full{grid-column:1/-1}
@@ -596,7 +600,7 @@ function modalItem(id){
     <div class="field"><label for="i-loc">Localização (rua-prateleira-posição)</label><input id="i-loc" value="${esc(i.local)}" placeholder="A-01-05"></div>
     <div class="field"><label for="i-min">Estoque mínimo</label><input id="i-min" type="number" min="0" value="${i.min}"></div>
     <div class="field"><label for="i-max">Estoque máximo</label><input id="i-max" type="number" min="0" value="${i.max}"></div>
-    ${id?`<div class="field full"><label><input type="checkbox" id="i-atv" ${i.ativo?'checked':''}> Item ativo (inativos não aparecem para requisição)</label></div>`:''}
+    ${id?`<div class="field full"><label class="chk"><input type="checkbox" id="i-atv" ${i.ativo?'checked':''}> Item ativo (inativos não aparecem para requisição)</label></div>`:''}
     <p class="note full" style="margin:0">O saldo não é editado aqui. Ele muda só por entrada, saída ou ajuste de inventário.</p>
     <div class="err full" id="i-err"></div></form>`,
   `<button class="btn" data-act="fechar">Cancelar</button><button class="btn pri" data-act="salvarItem" data-id="${id||''}">Salvar</button>`);
@@ -626,8 +630,8 @@ function modalUser(id){
     <div class="field"><label for="u-login">E-mail</label><input id="u-login" value="${esc(u.login)}" disabled></div>
     <div class="field"><label for="u-perfil">Perfil</label><select id="u-perfil">${Object.entries(PERFIS).map(([k,v])=>`<option value="${k}" ${u.perfil===k?'selected':''}>${v.nome}</option>`).join('')}</select></div>
     <div class="field"><label for="u-setor">Setor</label><select id="u-setor">${S.setores.map(s=>`<option value="${s.id}" ${u.setorId===s.id?'selected':''}>${esc(s.nome)}</option>`).join('')}</select></div>
-    <div class="field full" id="u-gwrap"><label>Aprova requisições dos setores</label><div class="row">${S.setores.filter(s=>s.id!=='alx').map(s=>`<label class="row" style="gap:4px"><input type="checkbox" class="u-g" value="${s.id}" ${(u.gerencia||[]).includes(s.id)?'checked':''}> ${esc(s.nome)}</label>`).join('')}</div></div>
-    <div class="field full"><label><input type="checkbox" id="u-atv" ${u.ativo?'checked':''}> Usuário ativo</label></div></div>
+    <div class="field full" id="u-gwrap"><label>Aprova requisições dos setores</label><div class="chkgrid">${S.setores.map(s=>`<label class="chk"><input type="checkbox" class="u-g" value="${s.id}" ${(u.gerencia||[]).includes(s.id)?'checked':''}> ${esc(s.nome)}</label>`).join('')}</div></div>
+    <div class="field full"><label class="chk"><input type="checkbox" id="u-atv" ${u.ativo?'checked':''}> Usuário ativo <span class="note" style="font-weight:400">(sem isso a pessoa não consegue entrar)</span></label></div></div>
     <div class="err" id="u-err"></div>`,
   `<button class="btn" data-act="fechar">Cancelar</button><button class="btn pri" data-act="salvarUser" data-id="${id||''}">Salvar</button>`);
   const g=()=>{$('#u-gwrap').hidden=$('#u-perfil').value!=='gestor'};$('#u-perfil').onchange=g;g();
