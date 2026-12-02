@@ -348,7 +348,7 @@ function render(){
         <button class="btn sm sw" data-act="sair">Sair</button></div>
       <nav class="nav">${nav}</nav>
       <div class="who"><div><b>${esc(u.nome)}</b><div class="note">${PERFIS[u.perfil].nome} · ${esc(setor(u.setorId).nome)}</div></div>
-        <button class="btn sm" data-act="sair">Sair</button></div>
+        <div class="row" style="gap:6px"><button class="btn sm" data-act="trocarSenha">Trocar senha</button><button class="btn sm" data-act="sair">Sair</button></div></div>
     </aside>
     <main class="main" id="main">${V.main()}${CREDITO}</main></div>`;
 }
@@ -379,7 +379,7 @@ function viewAguardando(){
     <div class="row"><button class="btn pri" data-act="recarregar">Verificar de novo</button><button class="btn" data-act="sair">Sair</button></div></div>`);
 }
 function modalNovaSenha(){
-  modal('Definir nova senha',`<div class="field"><label for="ns-1">Nova senha (mínimo 8 caracteres)</label><input id="ns-1" type="password" autocomplete="new-password"></div>
+  modal('Trocar minha senha',`<div class="field"><label for="ns-1">Nova senha (mínimo 8 caracteres)</label><input id="ns-1" type="password" autocomplete="new-password"></div>
     <div class="field"><label for="ns-2">Repita a senha</label><input id="ns-2" type="password" autocomplete="new-password"></div><div class="err" id="ns-err"></div>`,
     `<button class="btn pri" data-act="salvarSenha">Salvar senha</button>`,true);
 }
@@ -687,6 +687,7 @@ const ACT={
   modo:d=>{modoLogin=d.m;render();const f=$('#l-email');if(f)f.focus()},
   sair:async()=>{try{await sb.auth.signOut()}catch(e){}S.conta=null;S.sessao=null;modoLogin='entrar';render()},
   recarregar:()=>refresh(),
+  trocarSenha:()=>modalNovaSenha(),
   salvarSenha:async()=>{const a=$('#ns-1').value,b=$('#ns-2').value;if(a.length<8)return err('#ns-err','A senha precisa ter pelo menos 8 caracteres.');if(a!==b)return err('#ns-err','As senhas não conferem.');
     const {error}=await sb.auth.updateUser({password:a});if(error)return err('#ns-err',msgErro(error));fechar();toast('Senha alterada.')},
   conf:()=>{const f=window.__conf;window.__conf=null;return f&&f()},
