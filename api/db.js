@@ -2,8 +2,8 @@
 const { asUser } = require('./_db');
 const A = require('./_auth');
 
-const TABELAS = ['setores', 'usuarios', 'gestor_setores', 'itens', 'requisicoes', 'requisicao_itens', 'requisicao_historico', 'movimentacoes', 'auditoria'];
-const FUNCOES = ['criar_requisicao', 'decidir_requisicao', 'cancelar_requisicao', 'atender_requisicao', 'encerrar_requisicao', 'registrar_entrada', 'ajustar_inventario', 'auditar'];
+const TABELAS = ['setores', 'usuarios', 'gestor_setores', 'itens', 'requisicoes', 'requisicao_itens', 'requisicao_historico', 'movimentacoes', 'auditoria', 'categorias'];
+const FUNCOES = ['criar_requisicao', 'decidir_requisicao', 'cancelar_requisicao', 'atender_requisicao', 'encerrar_requisicao', 'registrar_entrada', 'ajustar_inventario', 'auditar', 'proximo_codigo'];
 const ID = /^[a-z_][a-z0-9_]*$/;
 const ok = (n) => typeof n === 'string' && ID.test(n);
 

@@ -6,7 +6,9 @@ const assert = require('assert');
 async function main() {
   const { PGlite } = await import('@electric-sql/pglite');
   const pg = new PGlite();
-  await pg.exec(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8'));
+  const esq = require('./_esquema');
+  await pg.exec(esq.base());
+  for (const m of esq.migracoes()) await pg.exec(m.sql);
   globalThis.__alxPglite = pg;
   const auth = require('../api/auth');
   const db = require('../api/db');
@@ -43,11 +45,27 @@ async function main() {
   assert.equal(r.out.data.length, 1);
   r = await chama(db, { op: 'update', table: 'usuarios', values: { perfil: 'admin' }, eq: ['id', idJoao] }, ckJoao);
   assert.equal(r.out.data.length, 0, 'solicitante não promove ninguém');
-  r = await chama(db, { op: 'insert', table: 'itens', values: { codigo: 'PAP-001', descricao: 'Papel A4', categoria: 'Papelaria', unidade: 'RESMA', estoque_min: 2, estoque_max: 20 } }, ckAdm);
-  assert.equal(r.out.data[0].codigo, 'PAP-001', JSON.stringify(r.out));
+  // categorias fixas e código sugerido
+  const cats = (await sel(ckAdm, 'categorias')).out.data;
+  assert.ok(cats.length >= 9 && cats.some((c) => c.prefixo === 'ESC'));
+  r = await rpc(ckAdm, 'proximo_codigo', { p_categoria: 'Material de escritório' });
+  assert.equal(r.out.data, 'ESC-0001', JSON.stringify(r.out));
+  assert.equal((await rpc(ckAdm, 'proximo_codigo', { p_categoria: 'Inventada' })).code, 400);
+  assert.equal((await rpc(ckJoao, 'proximo_codigo', { p_categoria: 'Elétrica' })).code, 200, 'solicitante liberado pode pedir sugestão');
+  r = await chama(db, { op: 'insert', table: 'itens', values: { codigo: 'ESC-0001', descricao: 'Papel A4', categoria: 'Papel livre', unidade: 'RESMA', estoque_min: 2, estoque_max: 20 } }, ckAdm);
+  assert.equal(r.code, 400, 'categoria fora da lista é recusada');
+  r = await chama(db, { op: 'insert', table: 'itens', values: { codigo: 'ESC-0001', descricao: 'Papel A4', categoria: 'Material de escritório', unidade: 'RESMA', estoque_min: 2, estoque_max: 20 } }, ckAdm);
+  assert.equal(r.out.data[0].codigo, 'ESC-0001', JSON.stringify(r.out));
   const itemId = r.out.data[0].id;
-  r = await chama(db, { op: 'insert', table: 'itens', values: { codigo: 'PAP-001', descricao: 'Repetido', categoria: 'x', estoque_min: 0, estoque_max: 5 } }, ckAdm);
-  assert.equal(r.code, 400);
+  assert.equal((await rpc(ckAdm, 'proximo_codigo', { p_categoria: 'Material de escritório' })).out.data, 'ESC-0002', 'sequencial avança');
+  r = await chama(db, { op: 'insert', table: 'itens', values: { codigo: 'ESC-0001', descricao: 'Repetido', categoria: 'Outros', estoque_min: 0, estoque_max: 5 } }, ckAdm);
+  assert.equal(r.code, 400, 'código repetido');
+  r = await chama(db, { op: 'insert', table: 'categorias', values: { nome: 'Jardinagem', prefixo: 'JAR' } }, ckJoao);
+  assert.equal(r.code, 400, 'solicitante não cria categoria');
+  r = await chama(db, { op: 'insert', table: 'categorias', values: { nome: 'Jardinagem', prefixo: 'JAR' } }, ckAdm);
+  assert.equal(r.out.data[0].prefixo, 'JAR');
+  r = await chama(db, { op: 'insert', table: 'categorias', values: { nome: 'Outra', prefixo: 'j!' } }, ckAdm);
+  assert.equal(r.code, 400, 'prefixo inválido');
   r = await chama(db, { op: 'update', table: 'itens', values: { saldo: 999 }, eq: ['id', itemId] }, ckAdm);
   assert.equal(r.code, 400, 'saldo não muda direto');
 

@@ -3,7 +3,9 @@ const http = require('http'), fs = require('fs'), path = require('path');
 (async () => {
   const { PGlite } = await import('@electric-sql/pglite');
   const pg = new PGlite();
-  await pg.exec(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8'));
+  const esq = require('./_esquema');
+  await pg.exec(esq.base());
+  for (const m of esq.migracoes()) await pg.exec(m.sql);
   globalThis.__alxPglite = pg;
   const rotas = { '/api/auth': require('../api/auth'), '/api/db': require('../api/db') };
   http.createServer((req, res) => {
