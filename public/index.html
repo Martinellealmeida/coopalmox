@@ -121,6 +121,8 @@ a.kpi:hover{border-color:var(--accent)}
 .timeline{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
 .timeline li{display:grid;grid-template-columns:12px 1fr;gap:10px}
 .timeline .dot{width:10px;height:10px;border-radius:50%;background:var(--accent);margin-top:5px}
+.field .lr select{width:auto;flex:1 1 auto;min-width:0}
+.field .lr .qty{width:92px;flex:none}
 .qty{width:84px;text-align:right;border:1px solid var(--line);border-radius:6px;padding:4px 6px;background:var(--surface)}
 .stripe{height:5px;background:linear-gradient(90deg,var(--accent) 0 60%,var(--brand-mid) 60% 85%,var(--brand-soft) 85%);border-radius:3px}
 
@@ -586,15 +588,15 @@ VIEWS.perfis={main(){
 
 /* ===================== modais ===================== */
 function linhaReq(sel,q){return `<div class="row lr" style="flex-wrap:nowrap"><select class="lr-item" aria-label="Item" style="flex:1;min-width:0;border:1px solid var(--line);border-radius:6px;padding:7px;background:var(--surface)">${itemOptions(sel)}</select>
-  <input class="qty lr-qtd" type="number" min="1" step="1" value="${q||1}" aria-label="Quantidade"><button type="button" class="btn sm ghost" data-act="rmLinha" aria-label="Remover linha">✕</button></div>`}
+  <input class="qty lr-qtd" type="number" min="1" step="1" inputmode="numeric" value="${q||1}" aria-label="Quantidade" onkeydown="if(/^[eE+\-.,]$/.test(event.key))event.preventDefault()"><button type="button" class="btn sm ghost" data-act="rmLinha" aria-label="Remover linha">✕</button></div>`}
 function modalNovaReq(itemId){
   const u=me();
   modal('Nova requisição',`<p class="note" style="margin:0">Solicitante: <b>${esc(u.nome)}</b> · Setor: <b>${esc(setor(u.setorId).nome)}</b>. A requisição vai para aprovação do gestor do setor.</p>
-    <div class="field"><label>Itens e quantidades</label><div id="linhas" style="display:flex;flex-direction:column;gap:8px">${linhaReq(itemId)}</div>
-    <div><button type="button" class="btn sm" data-act="addLinha">Adicionar item</button></div></div>
+    ${S.itens.some(i=>i.ativo)?`<div class="field"><label>Itens e quantidades</label><div id="linhas" style="display:flex;flex-direction:column;gap:8px">${linhaReq(itemId)}</div>
+    <div><button type="button" class="btn sm" data-act="addLinha">Adicionar item</button></div></div>`:`<div class="field"><p class="err" style="margin:0">Ainda não há itens cadastrados no catálogo. Peça ao almoxarifado para cadastrar os materiais antes de abrir uma requisição.</p></div>`}
     <div class="field"><label for="r-just">Justificativa</label><textarea id="r-just" placeholder="Para que o material será usado"></textarea></div>
     <div class="err" id="r-err"></div>`,
-  `<button class="btn" data-act="fechar">Cancelar</button><button class="btn pri" data-act="salvarReq">Enviar para aprovação</button>`);
+  `<button class="btn" data-act="fechar">Cancelar</button><button class="btn pri" data-act="salvarReq" ${S.itens.some(i=>i.ativo)?'':'disabled'}>Enviar para aprovação</button>`);
 }
 function modalReq(id){
   const r=S.reqs.find(x=>x.id===id);const ap=podeAprovar(r),at=podeAtender(r),ca=podeCancelar(r);
@@ -693,7 +695,8 @@ const ACT={
   addLinha:()=>$('#linhas').insertAdjacentHTML('beforeend',linhaReq()),
   rmLinha:(d,el)=>{if(document.querySelectorAll('.lr').length>1)el.closest('.lr').remove()},
   salvarReq:async()=>{
-    const m={};document.querySelectorAll('.lr').forEach(l=>{const id=l.querySelector('.lr-item').value;const q=Number(l.querySelector('.lr-qtd').value);if(id&&q>0)m[id]=(m[id]||0)+q});
+    const m={};document.querySelectorAll('.lr').forEach(l=>{const id=l.querySelector('.lr-item').value;const q=Number(l.querySelector('.lr-qtd').value);if(id&&q>0)m[id]=(m[id]||0)+q;l.dataset.bad=(id&&!(Number.isInteger(q)&&q>0))?'1':''});
+    if(document.querySelector('.lr[data-bad="1"]'))return err('#r-err','A quantidade precisa ser um número inteiro maior que zero.');
     const linhas=Object.entries(m).map(([itemId,qtd])=>({item_id:Number(itemId),qtd}));
     if(!linhas.length)return err('#r-err','Informe ao menos um item com quantidade maior que zero.');
     const just=$('#r-just').value.trim();if(just.length<5)return err('#r-err','Escreva uma justificativa curta para o gestor avaliar.');
