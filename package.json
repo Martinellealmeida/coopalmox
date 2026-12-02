@@ -1,0 +1,17 @@
+{
+  "name": "coopalmox",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Almoxarifado OCERN: tela estática + API na Vercel + Postgres no Neon",
+  "scripts": {
+    "db:migrate": "node scripts/migrate.js",
+    "test": "node scripts/teste.js"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1"
+  }
+}
