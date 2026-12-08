@@ -1,4 +1,4 @@
--- Almoxarifado OCERN · banco de dados (PostgreSQL / Supabase)
+-- Almoxarifado OCERN · banco de dados (PostgreSQL no Neon)
 -- Rode este arquivo inteiro uma vez no SQL Editor do Supabase.
 -- Regras que o banco garante sozinho (nem um usuário mal-intencionado contorna pela tela):
 --   * saldo e custo médio só mudam por entrada, saída de requisição ou ajuste
@@ -18,8 +18,16 @@ create table setores (
   nome text not null unique
 );
 
+create table contas (
+  id uuid primary key default gen_random_uuid(),
+  email text not null unique,
+  nome text not null,
+  senha_hash text not null,
+  criado_em timestamptz not null default now()
+);
+
 create table usuarios (
-  id uuid primary key references auth.users(id) on delete cascade,
+  id uuid primary key references contas(id) on delete cascade,
   nome text not null,
   email text not null unique,
   perfil perfil_t not null default 'solicitante',
@@ -106,36 +114,53 @@ create table auditoria (
 );
 
 -- ============ funções de apoio ============
+-- A API da Vercel grava o id de quem está logado em app.uid a cada requisição.
+create or replace function uid() returns uuid
+language sql stable as $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
+
+-- Papel usado nas consultas feitas em nome do usuário (as regras abaixo valem para ele).
+do $$ begin
+  if not exists (select 1 from pg_roles where rolname = 'authenticated') then
+    create role authenticated nologin;
+  end if;
+  execute format('grant authenticated to %I', current_user);
+end $$;
+
 create or replace function eu() returns usuarios
 language sql stable security definer set search_path = public as $$
-  select * from usuarios where id = auth.uid() and ativo
+  select * from usuarios where id = uid() and ativo
 $$;
 
 create or replace function tem_perfil(variadic p perfil_t[]) returns boolean
 language sql stable security definer set search_path = public as $$
-  select coalesce((select perfil = any(p) from usuarios where id = auth.uid() and ativo), false)
+  select coalesce((select perfil = any(p) from usuarios where id = uid() and ativo), false)
 $$;
 
 create or replace function gerencia_setor(s int) returns boolean
 language sql stable security definer set search_path = public as $$
   select exists(select 1 from gestor_setores g join usuarios u on u.id = g.usuario_id
-                where g.usuario_id = auth.uid() and g.setor_id = s and u.ativo and u.perfil = 'gestor')
+                where g.usuario_id = uid() and g.setor_id = s and u.ativo and u.perfil = 'gestor')
 $$;
 
 create or replace function auditar(a text, d text) returns void
 language sql security definer set search_path = public as $$
-  insert into auditoria(usuario_id, acao, detalhe) values (auth.uid(), a, d)
+  insert into auditoria(usuario_id, acao, detalhe) values (uid(), a, d)
 $$;
 
 -- cadastro automático ao criar a conta: entra inativo, aguardando o administrador
 create or replace function novo_usuario() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  insert into usuarios(id, nome, email)
-  values (new.id, coalesce(new.raw_user_meta_data->>'nome', split_part(new.email,'@',1)), new.email);
+  -- a primeira conta criada vira administradora já liberada; as demais entram inativas
+  if not exists (select 1 from usuarios) then
+    insert into usuarios(id, nome, email, perfil, ativo, setor_id)
+    values (new.id, new.nome, new.email, 'admin', true, (select id from setores where nome = 'Administração'));
+  else
+    insert into usuarios(id, nome, email) values (new.id, new.nome, new.email);
+  end if;
   return new;
 end $$;
-create trigger ao_criar_conta after insert on auth.users
+create trigger ao_criar_conta after insert on contas
   for each row execute function novo_usuario();
 
 -- ============ operações (a tela só chama estas funções) ============
@@ -166,13 +191,13 @@ declare r requisicoes;
 begin
   select * into r from requisicoes where id = p_id for update;
   if r.status <> 'pendente' then raise exception 'Esta requisição não está aguardando aprovação.'; end if;
-  if r.solicitante_id = auth.uid() then raise exception 'Ninguém aprova a própria requisição.'; end if;
+  if r.solicitante_id = uid() then raise exception 'Ninguém aprova a própria requisição.'; end if;
   if not (tem_perfil('admin') or gerencia_setor(r.setor_id)) then raise exception 'Você não aprova requisições deste setor.'; end if;
   if not p_aprovar and length(coalesce(trim(p_parecer),'')) < 5 then raise exception 'Informe o motivo da reprovação.'; end if;
   update requisicoes set status = case when p_aprovar then 'aprovada'::status_req_t else 'reprovada' end,
-         aprovador_id = auth.uid() where id = p_id;
+         aprovador_id = uid() where id = p_id;
   insert into requisicao_historico(requisicao_id, usuario_id, acao, obs)
-    values (p_id, auth.uid(), case when p_aprovar then 'Aprovada' else 'Reprovada' end, nullif(trim(p_parecer),''));
+    values (p_id, uid(), case when p_aprovar then 'Aprovada' else 'Reprovada' end, nullif(trim(p_parecer),''));
   perform auditar(case when p_aprovar then 'Requisição aprovada' else 'Requisição reprovada' end, r.numero);
 end $$;
 
@@ -181,9 +206,9 @@ language plpgsql security definer set search_path = public as $$
 declare r requisicoes;
 begin
   select * into r from requisicoes where id = p_id for update;
-  if r.solicitante_id <> auth.uid() or r.status <> 'pendente' then raise exception 'Só o solicitante cancela, e só antes da aprovação.'; end if;
+  if r.solicitante_id <> uid() or r.status <> 'pendente' then raise exception 'Só o solicitante cancela, e só antes da aprovação.'; end if;
   update requisicoes set status = 'cancelada' where id = p_id;
-  insert into requisicao_historico(requisicao_id, usuario_id, acao) values (p_id, auth.uid(), 'Cancelada pelo solicitante');
+  insert into requisicao_historico(requisicao_id, usuario_id, acao) values (p_id, uid(), 'Cancelada pelo solicitante');
   perform auditar('Requisição cancelada', r.numero);
 end $$;
 
@@ -195,7 +220,7 @@ begin
   if not tem_perfil('almoxarife','admin') then raise exception 'Só o almoxarifado atende requisições.'; end if;
   select * into r from requisicoes where id = p_id for update;
   if r.status not in ('aprovada','parcial') then raise exception 'A requisição precisa estar aprovada.'; end if;
-  if r.solicitante_id = auth.uid() then raise exception 'Você não pode atender a própria requisição.'; end if;
+  if r.solicitante_id = uid() then raise exception 'Você não pode atender a própria requisição.'; end if;
   for l in select * from jsonb_array_elements(p_qtds) loop
     q := (l->>'qtd')::numeric;
     continue when q is null or q <= 0;
@@ -207,13 +232,13 @@ begin
     update itens set saldo = saldo - q where id = it.id;
     update requisicao_itens set qtd_atendida = qtd_atendida + q where id = ri.id;
     insert into movimentacoes(tipo, item_id, qtd, saldo_apos, custo_unit, documento, obs, requisicao_id, usuario_id)
-      values ('saida', it.id, -q, it.saldo - q, it.custo_medio, r.numero, p_obs, p_id, auth.uid());
+      values ('saida', it.id, -q, it.saldo - q, it.custo_medio, r.numero, p_obs, p_id, uid());
   end loop;
   select bool_and(qtd_atendida >= qtd) into completo from requisicao_itens where requisicao_id = p_id;
   update requisicoes set status = case when completo then 'atendida'::status_req_t else 'parcial' end,
-         atendente_id = auth.uid() where id = p_id;
+         atendente_id = uid() where id = p_id;
   insert into requisicao_historico(requisicao_id, usuario_id, acao, obs)
-    values (p_id, auth.uid(), case when completo then 'Atendida (material entregue)' else 'Atendida parcialmente' end, nullif(trim(p_obs),''));
+    values (p_id, uid(), case when completo then 'Atendida (material entregue)' else 'Atendida parcialmente' end, nullif(trim(p_obs),''));
   perform auditar(case when completo then 'Requisição atendida' else 'Requisição atendida parcialmente' end, r.numero);
 end $$;
 
@@ -226,7 +251,7 @@ begin
   select * into r from requisicoes where id = p_id for update;
   if r.status <> 'parcial' then raise exception 'Só requisições parciais podem ser encerradas.'; end if;
   update requisicoes set status = 'atendida' where id = p_id;
-  insert into requisicao_historico(requisicao_id, usuario_id, acao, obs) values (p_id, auth.uid(), 'Encerrada com saldo pendente', p_obs);
+  insert into requisicao_historico(requisicao_id, usuario_id, acao, obs) values (p_id, uid(), 'Encerrada com saldo pendente', p_obs);
   perform auditar('Requisição encerrada', r.numero || ' · ' || p_obs);
 end $$;
 
@@ -243,7 +268,7 @@ begin
          custo_medio = (it.saldo * it.custo_medio + p_qtd * p_custo) / novo_saldo
    where id = p_item;
   insert into movimentacoes(tipo, item_id, qtd, saldo_apos, custo_unit, documento, fornecedor, obs, usuario_id)
-    values ('entrada', p_item, p_qtd, novo_saldo, p_custo, trim(p_nf), trim(p_fornecedor), p_obs, auth.uid());
+    values ('entrada', p_item, p_qtd, novo_saldo, p_custo, trim(p_nf), trim(p_fornecedor), p_obs, uid());
   perform auditar('Entrada registrada', trim(p_nf) || ' · ' || it.codigo || ' · ' || p_qtd || ' ' || it.unidade);
 end $$;
 
@@ -259,11 +284,12 @@ begin
   if dif = 0 then raise exception 'A contagem bate com o sistema.'; end if;
   update itens set saldo = p_contado where id = p_item;
   insert into movimentacoes(tipo, item_id, qtd, saldo_apos, custo_unit, documento, obs, usuario_id)
-    values ('ajuste', p_item, dif, p_contado, it.custo_medio, 'AJ-' || to_char(now(),'YYYYMMDD'), p_motivo || ' · ' || p_obs, auth.uid());
+    values ('ajuste', p_item, dif, p_contado, it.custo_medio, 'AJ-' || to_char(now(),'YYYYMMDD'), p_motivo || ' · ' || p_obs, uid());
   perform auditar('Ajuste de inventário', it.codigo || ' · ' || dif || ' ' || it.unidade || ' · ' || p_motivo || ' · ' || p_obs);
 end $$;
 
 -- ============ segurança por linha (RLS) ============
+alter table contas enable row level security;
 alter table setores enable row level security;
 alter table usuarios enable row level security;
 alter table gestor_setores enable row level security;
@@ -276,11 +302,11 @@ alter table auditoria enable row level security;
 
 -- leitura
 create policy ler on setores for select to authenticated using (true);
-create policy ler on usuarios for select to authenticated using (id = auth.uid() or (eu()).id is not null);
+create policy ler on usuarios for select to authenticated using (id = uid() or (eu()).id is not null);
 create policy ler on gestor_setores for select to authenticated using ((eu()).id is not null);
 create policy ler on itens for select to authenticated using ((eu()).id is not null);
 create policy ler on requisicoes for select to authenticated using (
-  solicitante_id = auth.uid() or tem_perfil('almoxarife','admin') or gerencia_setor(setor_id));
+  solicitante_id = uid() or tem_perfil('almoxarife','admin') or gerencia_setor(setor_id));
 create policy ler on requisicao_itens for select to authenticated using (
   exists(select 1 from requisicoes r where r.id = requisicao_id));
 create policy ler on requisicao_historico for select to authenticated using (
@@ -301,19 +327,22 @@ grant update (nome, perfil, setor_id, ativo) on usuarios to authenticated;
 create policy gravar on gestor_setores for all to authenticated using (tem_perfil('admin')) with check (tem_perfil('admin'));
 
 
--- ============ permissões explícitas (não dependem dos padrões do Supabase) ============
-revoke all on all tables in schema public from anon;
-revoke all on all sequences in schema public from anon;
-grant select, insert, delete on all tables in schema public to authenticated;
+-- ============ permissões explícitas ============
+revoke all on contas from authenticated;
+grant usage on schema public to authenticated;
+grant select, insert, delete on setores, usuarios, gestor_setores, itens, requisicoes, requisicao_itens,
+  requisicao_historico, movimentacoes, auditoria to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
-revoke execute on all functions in schema public from public, anon;
+revoke execute on all functions in schema public from public;
 grant execute on all functions in schema public to authenticated;
 revoke execute on function novo_usuario() from authenticated;
 grant update on setores, gestor_setores to authenticated;
+grant update (nome, perfil, setor_id, ativo) on usuarios to authenticated;
+grant update (codigo, descricao, categoria, unidade, estoque_min, estoque_max, localizacao, ativo) on itens to authenticated;
 
 -- ============ dados iniciais ============
 insert into setores(nome) values ('Administração'), ('Almoxarifado'), ('TI'), ('Manutenção'), ('Operações');
 
--- Depois de criar a SUA conta pela tela de login, rode a linha abaixo trocando o e-mail
--- para virar a primeira administradora. As demais pessoas você libera pela própria tela.
--- update usuarios set perfil = 'admin', ativo = true, setor_id = (select id from setores where nome = 'Administração') where email = 'seu.email@ocern.coop.br';
+
+
+
