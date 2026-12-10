@@ -47,4 +47,7 @@ async function asUser(uid, text, params = []) {
   return r[2];
 }
 
-module.exports = { owner, asUser, databaseUrl };
+// várias consultas do dono numa transação só (tudo ou nada)
+const tx = (queries) => getDriver().tx(queries);
+
+module.exports = { owner, tx, asUser, databaseUrl };

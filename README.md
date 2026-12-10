@@ -6,7 +6,8 @@ Sistema interno de controle de estoque (requisições, aprovação, entradas, sa
 - **API:** funções da Vercel em `api/` (`auth.js` para login e senha, `db.js` para as consultas). Cada chamada roda no banco como a pessoa logada, então as regras de segurança por linha (RLS) continuam valendo.
 - **Banco:** PostgreSQL no Neon (plano gratuito, pelo Marketplace da Vercel). Esquema em `db/schema.sql`; `scripts/migrate.js` cria as tabelas na primeira publicação.
 - **Login:** e-mail e senha próprios (senha com scrypt, cookie de sessão HttpOnly). Não há envio de e-mail: quem esquecer a senha pede ao administrador, que define uma nova na tela de Usuários.
-- **Primeiro acesso:** a primeira conta criada vira administradora já liberada. As demais entram inativas até o administrador liberar.
+- **Primeiro acesso:** com o banco vazio, a tela de entrada mostra "Criar conta" e essa primeira conta vira administradora. Depois disso o cadastro público fica desativado (a API recusa `signup`).
+- **Novos usuários:** por ser um sistema interno, só o administrador cria contas, em Usuários > Novo usuário, já com perfil, setor e senha inicial. A pessoa troca a senha depois em Trocar senha.
 
 ## Rodar e testar localmente
 
@@ -26,4 +27,4 @@ Conecte o Neon ao projeto na Vercel (Storage > Neon). A variável `DATABASE_URL`
 - **Almoxarife:** atende requisições, registra entradas e faz ajustes de inventário.
 - **Admin:** tudo acima, mais a liberação de usuários e setores.
 
-Quem cria conta entra inativo até um administrador liberar.
+Contas são criadas pelo administrador na guia Usuários; não há cadastro na tela de entrada.

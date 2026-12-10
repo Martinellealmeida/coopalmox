@@ -253,13 +253,14 @@ function consulta(table,op){
   return c;
 }
 const SESSAO={cb:null};
+let PRIMEIRO_ACESSO=false; // só true enquanto o banco não tem nenhuma conta (cadastro do 1º administrador)
 const sb={
   from:t=>consulta(t),
   rpc:(fn,args)=>api('db',{op:'rpc',fn,args}).then(r=>({data:r.error?null:r.data.data,error:r.error})),
   auth:{
-    async getSession(){const r=await api('auth',{action:'session'});return {data:{session:r.data&&r.data.user?{user:r.data.user}:null}}},
-    async signInWithPassword({email,password}){const r=await api('auth',{action:'signin',email,password});return r.error?{data:null,error:r.error}:{data:{session:{user:r.data.user}},error:null}},
-    async signUp({email,password,options}){const r=await api('auth',{action:'signup',email,password,nome:options&&options.data&&options.data.nome});return r.error?{data:null,error:r.error}:{data:{session:{user:r.data.user}},error:null}},
+    async getSession(){const r=await api('auth',{action:'session'});PRIMEIRO_ACESSO=!!(r.data&&r.data.primeiro_acesso);return {data:{session:r.data&&r.data.user?{user:r.data.user}:null}}},
+    async signInWithPassword({email,password}){const r=await api('auth',{action:'signin',email,password});if(!r.error)PRIMEIRO_ACESSO=false;return r.error?{data:null,error:r.error}:{data:{session:{user:r.data.user}},error:null}},
+    async signUp({email,password,options}){const r=await api('auth',{action:'signup',email,password,nome:options&&options.data&&options.data.nome});if(!r.error)PRIMEIRO_ACESSO=false;return r.error?{data:null,error:r.error}:{data:{session:{user:r.data.user}},error:null}},
     async signOut(){await api('auth',{action:'signout'});return {error:null}},
     async updateUser({password}){const r=await api('auth',{action:'password',password});return {error:r.error}}
   }
@@ -358,8 +359,9 @@ function renderPart(){const V=VIEWS[rota()];const p=$('#part');if(p&&V.part)p.in
 let modoLogin='entrar';
 function cartao(corpo){return `<div class="login"><div class="lcard" style="max-width:460px"><div class="lhead"><span class="logo lg" role="img" aria-label="Sistema OCERN">${LOGO_SVG}</span><h1>Almoxarifado</h1></div><div class="stripe" style="border-radius:0;margin-bottom:22px"></div>${corpo}</div>${CREDITO}</div>`}
 function viewLogin(){
+  if(modoLogin==='criar'&&!PRIMEIRO_ACESSO)modoLogin='entrar';
   const m=modoLogin;
-  const txt={entrar:['Entre com seu e-mail e senha.','Entrar'],criar:['Crie sua conta. O administrador libera o acesso e define seu perfil.','Criar conta'],senha:['Para trocar a senha, peça ao administrador do almoxarifado. Ele define uma senha nova para você.','Voltar']}[m];
+  const txt={entrar:['Entre com seu e-mail e senha.','Entrar'],criar:['Primeiro acesso: crie a conta do administrador do almoxarifado. Depois disso, novos usuários são criados por ele na guia Usuários.','Criar conta de administrador'],senha:['Para trocar a senha, peça ao administrador do almoxarifado. Ele define uma senha nova para você.','Voltar']}[m];
   return cartao(`<form id="fLogin" style="padding:0 24px 22px;display:flex;flex-direction:column;gap:12px" novalidate>
     <p class="note" style="margin:0">${txt[0]}</p>
     ${m==='criar'?'<div class="field"><label for="l-nome">Nome completo</label><input id="l-nome" autocomplete="name"></div>':''}
@@ -368,13 +370,13 @@ function viewLogin(){
     <div class="err" id="l-err"></div>
     <button class="btn pri" type="submit" style="justify-content:center">${txt[1]}</button>
     <div class="row" style="justify-content:space-between">
-      ${m!=='entrar'?'<button type="button" class="btn ghost sm" data-act="modo" data-m="entrar">Já tenho conta</button>':'<button type="button" class="btn ghost sm" data-act="modo" data-m="criar">Criar conta</button>'}
+      ${m!=='entrar'?'<button type="button" class="btn ghost sm" data-act="modo" data-m="entrar">Já tenho conta</button>':PRIMEIRO_ACESSO?'<button type="button" class="btn ghost sm" data-act="modo" data-m="criar">Criar conta</button>':'<span class="note">Sem acesso? Peça ao administrador.</span>'}
       ${m!=='senha'?'<button type="button" class="btn ghost sm" data-act="modo" data-m="senha">Esqueci a senha</button>':''}</div>
   </form>`);
 }
 function viewAguardando(){
   return cartao(`<div style="padding:0 24px 22px;display:flex;flex-direction:column;gap:12px">
-    <p style="margin:0"><b>Sua conta foi criada.</b> Falta o administrador liberar o acesso e definir seu perfil e setor.</p>
+    <p style="margin:0"><b>Seu acesso não está liberado.</b> Fale com o administrador do almoxarifado para ativar sua conta e definir seu perfil e setor.</p>
     <p class="note" style="margin:0">Conta: ${esc(S.conta&&S.conta.email)}</p>
     <div class="row"><button class="btn pri" data-act="recarregar">Verificar de novo</button><button class="btn" data-act="sair">Sair</button></div></div>`);
 }
@@ -563,7 +565,7 @@ VIEWS.relatorios={main(){
 }};
 
 VIEWS.usuarios={main(){
-  return `<div class="head"><div><h1>Usuários</h1><p>Defina o perfil de cada pessoa e, para gestores, quais setores elas aprovam. Usuários desativados não conseguem entrar. Pessoas novas criam a própria conta na tela de entrada e aparecem aqui como inativas até você liberar.</p></div><button class="btn" data-act="recarregar">Atualizar</button></div>
+  return `<div class="head"><div><h1>Usuários</h1><p>Defina o perfil de cada pessoa e, para gestores, quais setores elas aprovam. Usuários desativados não conseguem entrar. Por ser um sistema interno, não há cadastro na tela de entrada: crie aqui o acesso de cada pessoa e passe a ela o e-mail e a senha inicial (ela pode trocar depois em Trocar senha).</p></div><div class="row"><button class="btn" data-act="recarregar">Atualizar</button><button class="btn pri" data-act="userForm">Novo usuário</button></div></div>
   <div class="panel tw"><table><thead><tr><th>Nome</th><th>Login</th><th>Perfil</th><th>Setor</th><th>Aprova requisições de</th><th>Situação</th><th></th></tr></thead><tbody>
   ${S.users.map(u=>`<tr><td>${esc(u.nome)}</td><td class="mono">${esc(u.login)}</td><td>${PERFIS[u.perfil].nome}</td><td>${esc(setor(u.setorId).nome)}</td><td>${u.perfil==='admin'?'Todos':u.perfil==='gestor'?(u.gerencia||[]).map(s=>esc(setor(s).nome)).join(', '):'—'}</td>
   <td>${u.ativo?pill(['Ativo','p-ok']):pill(['Aguardando liberação','p-warn'])}</td><td><button class="btn sm" data-act="userForm" data-id="${u.id}">Editar</button></td></tr>`).join('')}</tbody></table></div>`;
@@ -669,11 +671,11 @@ function modalUser(id){
   const u=id?user(id):{nome:'',login:'',perfil:'solicitante',setorId:'',gerencia:[],ativo:true};
   modal(id?'Editar usuário':'Novo usuário',`<div class="form">
     <div class="field"><label for="u-nome">Nome</label><input id="u-nome" value="${esc(u.nome)}"></div>
-    <div class="field"><label for="u-login">E-mail</label><input id="u-login" value="${esc(u.login)}" disabled></div>
+    <div class="field"><label for="u-login">E-mail</label><input id="u-login" type="email" autocomplete="off" value="${esc(u.login)}" ${id?'disabled':''}></div>
     <div class="field"><label for="u-perfil">Perfil</label><select id="u-perfil">${Object.entries(PERFIS).map(([k,v])=>`<option value="${k}" ${u.perfil===k?'selected':''}>${v.nome}</option>`).join('')}</select></div>
     <div class="field"><label for="u-setor">Setor</label><select id="u-setor">${S.setores.map(s=>`<option value="${s.id}" ${u.setorId===s.id?'selected':''}>${esc(s.nome)}</option>`).join('')}</select></div>
     <div class="field full" id="u-gwrap"><label>Aprova requisições dos setores</label><div class="chkgrid">${S.setores.map(s=>`<label class="chk"><input type="checkbox" class="u-g" value="${s.id}" ${(u.gerencia||[]).includes(s.id)?'checked':''}> ${esc(s.nome)}</label>`).join('')}</div></div>
-    ${id?'<div class="field full"><label for="u-nova">Definir nova senha (opcional, mínimo 8 caracteres)</label><input id="u-nova" type="text" autocomplete="off" placeholder="Deixe em branco para manter a senha atual"></div>':''}
+    ${id?'<div class="field full"><label for="u-nova">Definir nova senha (opcional, mínimo 8 caracteres)</label><input id="u-nova" type="text" autocomplete="off" placeholder="Deixe em branco para manter a senha atual"></div>':'<div class="field full"><label for="u-nova">Senha inicial (mínimo 8 caracteres)</label><input id="u-nova" type="text" autocomplete="off" placeholder="Passe esta senha à pessoa; ela pode trocar depois"></div>'}
     <div class="field full"><label class="chk"><input type="checkbox" id="u-atv" ${u.ativo?'checked':''}> Usuário ativo <span class="note" style="font-weight:400">(sem isso a pessoa não consegue entrar)</span></label></div></div>
     <div class="err" id="u-err"></div>`,
   `<button class="btn" data-act="fechar">Cancelar</button><button class="btn pri" data-act="salvarUser" data-id="${id||''}">Salvar</button>`);
@@ -758,6 +760,16 @@ const ACT={
     if(!v.nome)return err('#u-err','O nome é obrigatório.');
     if(v.ativo&&!v.setor_id)return err('#u-err','Escolha o setor antes de liberar o acesso.');
     if(v.perfil==='gestor'&&!ger.length)return err('#u-err','Marque ao menos um setor que o gestor aprova.');
+    if(!d.id){
+      const email=$('#u-login').value.trim().toLowerCase();const senha=$('#u-nova').value;
+      if(v.nome.length<3)return err('#u-err','Informe o nome completo.');
+      if(!/^\S+@\S+\.\S+$/.test(email))return err('#u-err','Informe um e-mail válido.');
+      if(senha.length<8)return err('#u-err','A senha inicial precisa ter pelo menos 8 caracteres.');
+      if(!v.setor_id)return err('#u-err','Escolha o setor.');
+      const rs=await api('auth',{action:'criar_usuario',nome:v.nome,email,password:senha,perfil:v.perfil,setor_id:v.setor_id,ativo:v.ativo,gerencia:ger});
+      if(rs.error)return err('#u-err',msgErro(rs.error));
+      fechar();await refresh(`Usuário criado. Passe a ${v.nome} o e-mail ${email} e a senha inicial.`);return;
+    }
     if(d.id===S.sessao&&(v.perfil!=='admin'||!v.ativo))return err('#u-err','Você não pode tirar o próprio acesso de administrador.');
     const antes=user(d.id);
     let res=await sb.from('usuarios').update(v).eq('id',d.id);if(res.error)return err('#u-err',msgErro(res.error));
