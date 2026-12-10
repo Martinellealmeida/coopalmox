@@ -38,15 +38,15 @@ module.exports = async (req, res) => {
       case 'session': {
         const uid = A.sessao(req);
         if (!uid) return res.json({ user: null, primeiro_acesso: await primeiroAcesso() });
-        const r = await owner('select id, email from contas where id = $1', [uid]);
+        const r = await owner('select id, email, trocar_senha from contas where id = $1', [uid]);
         return res.json({ user: r[0] || null });
       }
       case 'signin': {
         const email = String(b.email || '').trim().toLowerCase();
-        const r = await owner('select id, email, senha_hash from contas where email = $1', [email]);
+        const r = await owner('select id, email, senha_hash, trocar_senha from contas where email = $1', [email]);
         if (!r[0] || !A.conferirSenha(String(b.password || ''), r[0].senha_hash)) return erro(res, 400, 'E-mail ou senha incorretos.');
         A.abrirSessao(res, r[0].id);
-        return res.json({ user: { id: r[0].id, email: r[0].email } });
+        return res.json({ user: { id: r[0].id, email: r[0].email, trocar_senha: r[0].trocar_senha } });
       }
       case 'signup': {
         if (!(await primeiroAcesso())) return erro(res, 403, 'O cadastro pela tela de entrada está desativado. Peça ao administrador para criar seu acesso.');
@@ -70,7 +70,10 @@ module.exports = async (req, res) => {
         if (!uid) return erro(res, 401, 'Sessão expirada. Entre de novo.');
         const senha = String(b.password || '');
         if (senha.length < 8) return erro(res, 400, 'A senha precisa ter pelo menos 8 caracteres.');
-        await owner('update contas set senha_hash = $1 where id = $2', [A.hashSenha(senha), uid]);
+        const atual = await owner('select senha_hash from contas where id = $1', [uid]);
+        if (!atual[0]) return erro(res, 401, 'Sessão expirada. Entre de novo.');
+        if (A.conferirSenha(senha, atual[0].senha_hash)) return erro(res, 400, 'A nova senha precisa ser diferente da atual.');
+        await owner('update contas set senha_hash = $1, trocar_senha = false where id = $2', [A.hashSenha(senha), uid]);
         return res.json({ ok: true });
       }
       case 'criar_usuario': {
@@ -97,7 +100,7 @@ module.exports = async (req, res) => {
         if (ja[0]) return erro(res, 400, 'Este e-mail já tem conta.');
         const id = crypto.randomUUID();
         await tx([
-          ['insert into contas(id, email, nome, senha_hash) values ($1,$2,$3,$4)', [id, email, nome, A.hashSenha(senha)]],
+          ['insert into contas(id, email, nome, senha_hash, trocar_senha) values ($1,$2,$3,$4,true)', [id, email, nome, A.hashSenha(senha)]],
           ['update usuarios set perfil = $2::perfil_t, setor_id = $3, ativo = $4 where id = $1', [id, perfil, setor, ativo]],
           ['insert into gestor_setores(usuario_id, setor_id) select $1, unnest($2::int[])', [id, gerencia]],
           ["insert into auditoria(usuario_id, acao, detalhe) values ($1, 'Usuário criado', $2)", [uid, `${nome} · ${email} · perfil ${perfil}${ativo ? '' : ' · inativo'}`]],
@@ -110,7 +113,7 @@ module.exports = async (req, res) => {
         if (!uid) return erro(res, 403, 'Só administradores redefinem senhas.');
         const senha = String(b.password || '');
         if (senha.length < 8) return erro(res, 400, 'A senha precisa ter pelo menos 8 caracteres.');
-        const r = await owner('update contas set senha_hash = $1 where id = $2 returning id', [A.hashSenha(senha), String(b.usuario_id || '')]);
+        const r = await owner('update contas set senha_hash = $1, trocar_senha = (id <> $3) where id = $2 returning id', [A.hashSenha(senha), String(b.usuario_id || ''), uid]);
         if (!r[0]) return erro(res, 404, 'Usuário não encontrado.');
         await owner("insert into auditoria(usuario_id, acao, detalhe) values ($1, 'Senha redefinida', $2)", [uid, 'conta ' + r[0].id]);
         return res.json({ ok: true });

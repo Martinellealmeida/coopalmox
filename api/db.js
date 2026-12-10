@@ -1,5 +1,5 @@
 // Ponte entre a tela e o banco: cada chamada roda como o usuário logado, com as regras (RLS) do banco.
-const { asUser } = require('./_db');
+const { asUser, owner } = require('./_db');
 const A = require('./_auth');
 
 const TABELAS = ['setores', 'usuarios', 'gestor_setores', 'itens', 'requisicoes', 'requisicao_itens', 'requisicao_historico', 'movimentacoes', 'auditoria', 'categorias'];
@@ -76,6 +76,10 @@ module.exports = async (req, res) => {
   const uid = A.sessao(req);
   if (!uid) return falha(401, 'Sessão expirada. Entre de novo.');
   try {
+    // senha inicial ou redefinida pelo administrador: nada funciona até a pessoa trocar
+    const c = await owner('select trocar_senha from contas where id = $1', [uid]);
+    if (!c[0]) return falha(401, 'Sessão expirada. Entre de novo.');
+    if (c[0].trocar_senha) return falha(403, 'Troque sua senha para continuar.');
     const b = await corpo(req);
     const [q, p] = montar(b);
     const rows = await asUser(uid, q, p);

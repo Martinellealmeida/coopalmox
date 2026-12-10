@@ -239,6 +239,8 @@ async function api(rota,corpo){
   try{r=await fetch('/api/'+rota,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(corpo)})}
   catch(e){return {data:null,error:{message:'Failed to fetch'}}}
   let j={};try{j=await r.json()}catch(e){}
+  // o administrador redefiniu a senha durante a sessão: leva para a troca obrigatória
+  if(r.status===403&&rota==='db'&&S.conta&&!S.conta.trocar_senha){S.conta.trocar_senha=true;fechar();setTimeout(render,0)}
   if(!r.ok||j.error)return {data:null,error:j.error||{message:'Erro inesperado.'}};
   return {data:j,error:null};
 }
@@ -303,7 +305,7 @@ async function carregar(){
   S.movs=movs.reverse().map(m=>({id:str(m.id),data:+new Date(m.data),tipo:up(m.tipo),itemId:str(m.item_id),qtd:+m.qtd,saldoApos:+m.saldo_apos,custo:+m.custo_unit,doc:m.documento||'',obs:m.obs||'',fornecedor:m.fornecedor||'',reqId:m.requisicao_id==null?null:str(m.requisicao_id),userId:m.usuario_id}));
   S.audit=aud.reverse().map(x=>({id:str(x.id),data:+new Date(x.data),userId:x.usuario_id,acao:x.acao,detalhe:x.detalhe||''}));
 }
-async function refresh(msg,w){try{await carregar()}catch(e){toast('Não foi possível atualizar os dados: '+msgErro(e),true)}render();if(msg)toast(msg,w)}
+async function refresh(msg,w){if(S.conta&&S.conta.trocar_senha){render();return}try{await carregar()}catch(e){toast('Não foi possível atualizar os dados: '+msgErro(e),true)}render();if(msg)toast(msg,w)}
 async function rpc(fn,args,errSel){const {data,error}=await sb.rpc(fn,args);if(error){const m=msgErro(error);if(errSel&&$(errSel))$(errSel).textContent=m;else toast(m,true);return null}return {ok:true,data}}
 
 /* ===================== regras usadas pela tela (o banco confere de novo) ===================== */
@@ -337,6 +339,7 @@ function rota(){const h=location.hash.slice(1);const n=NAV.find(x=>x.id===h);ret
 
 function render(){
   if(!S.conta){$('#app').innerHTML=viewLogin();return}
+  if(S.conta.trocar_senha){$('#app').innerHTML=viewTrocaObrigatoria();return}
   if(!me()||!me().ativo){$('#app').innerHTML=viewAguardando();return}
   const r=rota();const V=VIEWS[r];
   let nav='';let pendG=null;
@@ -379,6 +382,17 @@ function viewAguardando(){
     <p style="margin:0"><b>Seu acesso não está liberado.</b> Fale com o administrador do almoxarifado para ativar sua conta e definir seu perfil e setor.</p>
     <p class="note" style="margin:0">Conta: ${esc(S.conta&&S.conta.email)}</p>
     <div class="row"><button class="btn pri" data-act="recarregar">Verificar de novo</button><button class="btn" data-act="sair">Sair</button></div></div>`);
+}
+function viewTrocaObrigatoria(){
+  return cartao(`<form id="fTroca" style="padding:0 24px 22px;display:flex;flex-direction:column;gap:12px" novalidate>
+    <p style="margin:0"><b>Crie sua própria senha.</b> Você entrou com uma senha definida pelo administrador. Por segurança, escolha uma senha nova para continuar.</p>
+    <p class="note" style="margin:0">Conta: ${esc(S.conta&&S.conta.email)}</p>
+    <div class="field"><label for="ns-1">Nova senha (mínimo 8 caracteres)</label><input id="ns-1" type="password" autocomplete="new-password"></div>
+    <div class="field"><label for="ns-2">Repita a senha</label><input id="ns-2" type="password" autocomplete="new-password"></div>
+    <div class="err" id="ns-err"></div>
+    <button class="btn pri" type="submit" style="justify-content:center">Salvar senha e continuar</button>
+    <div class="row"><button type="button" class="btn ghost sm" data-act="sair">Sair</button></div>
+  </form>`);
 }
 function modalNovaSenha(){
   modal('Trocar minha senha',`<div class="field"><label for="ns-1">Nova senha (mínimo 8 caracteres)</label><input id="ns-1" type="password" autocomplete="new-password"></div>
@@ -565,7 +579,7 @@ VIEWS.relatorios={main(){
 }};
 
 VIEWS.usuarios={main(){
-  return `<div class="head"><div><h1>Usuários</h1><p>Defina o perfil de cada pessoa e, para gestores, quais setores elas aprovam. Usuários desativados não conseguem entrar. Por ser um sistema interno, não há cadastro na tela de entrada: crie aqui o acesso de cada pessoa e passe a ela o e-mail e a senha inicial (ela pode trocar depois em Trocar senha).</p></div><div class="row"><button class="btn" data-act="recarregar">Atualizar</button><button class="btn pri" data-act="userForm">Novo usuário</button></div></div>
+  return `<div class="head"><div><h1>Usuários</h1><p>Defina o perfil de cada pessoa e, para gestores, quais setores elas aprovam. Usuários desativados não conseguem entrar. Por ser um sistema interno, não há cadastro na tela de entrada: crie aqui o acesso de cada pessoa e passe a ela o e-mail e a senha inicial (no primeiro acesso o sistema pede que ela crie a própria senha).</p></div><div class="row"><button class="btn" data-act="recarregar">Atualizar</button><button class="btn pri" data-act="userForm">Novo usuário</button></div></div>
   <div class="panel tw"><table><thead><tr><th>Nome</th><th>Login</th><th>Perfil</th><th>Setor</th><th>Aprova requisições de</th><th>Situação</th><th></th></tr></thead><tbody>
   ${S.users.map(u=>`<tr><td>${esc(u.nome)}</td><td class="mono">${esc(u.login)}</td><td>${PERFIS[u.perfil].nome}</td><td>${esc(setor(u.setorId).nome)}</td><td>${u.perfil==='admin'?'Todos':u.perfil==='gestor'?(u.gerencia||[]).map(s=>esc(setor(s).nome)).join(', '):'—'}</td>
   <td>${u.ativo?pill(['Ativo','p-ok']):pill(['Aguardando liberação','p-warn'])}</td><td><button class="btn sm" data-act="userForm" data-id="${u.id}">Editar</button></td></tr>`).join('')}</tbody></table></div>`;
@@ -675,7 +689,7 @@ function modalUser(id){
     <div class="field"><label for="u-perfil">Perfil</label><select id="u-perfil">${Object.entries(PERFIS).map(([k,v])=>`<option value="${k}" ${u.perfil===k?'selected':''}>${v.nome}</option>`).join('')}</select></div>
     <div class="field"><label for="u-setor">Setor</label><select id="u-setor">${S.setores.map(s=>`<option value="${s.id}" ${u.setorId===s.id?'selected':''}>${esc(s.nome)}</option>`).join('')}</select></div>
     <div class="field full" id="u-gwrap"><label>Aprova requisições dos setores</label><div class="chkgrid">${S.setores.map(s=>`<label class="chk"><input type="checkbox" class="u-g" value="${s.id}" ${(u.gerencia||[]).includes(s.id)?'checked':''}> ${esc(s.nome)}</label>`).join('')}</div></div>
-    ${id?'<div class="field full"><label for="u-nova">Definir nova senha (opcional, mínimo 8 caracteres)</label><input id="u-nova" type="text" autocomplete="off" placeholder="Deixe em branco para manter a senha atual"></div>':'<div class="field full"><label for="u-nova">Senha inicial (mínimo 8 caracteres)</label><input id="u-nova" type="text" autocomplete="off" placeholder="Passe esta senha à pessoa; ela pode trocar depois"></div>'}
+    ${id?'<div class="field full"><label for="u-nova">Definir nova senha (opcional, mínimo 8 caracteres)</label><input id="u-nova" type="text" autocomplete="off" placeholder="Deixe em branco para manter. A pessoa troca no próximo acesso"></div>':'<div class="field full"><label for="u-nova">Senha inicial (mínimo 8 caracteres)</label><input id="u-nova" type="text" autocomplete="off" placeholder="Passe esta senha à pessoa; ela troca no primeiro acesso"></div>'}
     <div class="field full"><label class="chk"><input type="checkbox" id="u-atv" ${u.ativo?'checked':''}> Usuário ativo <span class="note" style="font-weight:400">(sem isso a pessoa não consegue entrar)</span></label></div></div>
     <div class="err" id="u-err"></div>`,
   `<button class="btn" data-act="fechar">Cancelar</button><button class="btn pri" data-act="salvarUser" data-id="${id||''}">Salvar</button>`);
@@ -788,6 +802,11 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(
   const r=f(a.dataset,a,e);if(r&&r.then){a.disabled=true;r.catch(er=>toast(msgErro(er),true)).finally(()=>{a.disabled=false})}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal').innerHTML)fechar();if(e.key==='Enter'&&e.target.matches('tr[data-act]'))e.target.click()});
 document.addEventListener('submit',async e=>{
+  if(e.target.id==='fTroca'){e.preventDefault();const a=$('#ns-1').value,b=$('#ns-2').value;
+    if(a.length<8)return err('#ns-err','A senha precisa ter pelo menos 8 caracteres.');if(a!==b)return err('#ns-err','As senhas não conferem.');
+    const bt=e.target.querySelector('[type=submit]');bt.disabled=true;
+    const {error}=await sb.auth.updateUser({password:a});bt.disabled=false;if(error)return err('#ns-err',msgErro(error));
+    S.conta.trocar_senha=false;location.hash='painel';await entrarSessao({user:S.conta});toast('Senha alterada. Bem-vindo!');return}
   if(e.target.id==='fLogin'){e.preventDefault();const bt=e.target.querySelector('[type=submit]');const em=$('#l-email').value.trim();const se=$('#l-senha')?$('#l-senha').value:'';const base=location.href.split('#')[0];
     if(modoLogin==='senha'){modoLogin='entrar';render();return}
     if(!/^\S+@\S+\.\S+$/.test(em))return err('#l-err','Informe um e-mail válido.');
@@ -813,7 +832,7 @@ window.addEventListener('hashchange',()=>{UI.st='';render();window.scrollTo(0,0)
 // atualiza sozinho a cada minuto, sem atrapalhar quem está digitando
 setInterval(()=>{if(me()&&document.visibilityState==='visible'&&!$('#modal').innerHTML&&!document.activeElement.matches('input,select,textarea'))refresh()},60000);
 
-async function entrarSessao(ses){S.conta=ses?ses.user:null;S.sessao=ses?ses.user.id:null;if(ses){try{await carregar()}catch(e){toast(msgErro(e),true)}}render()}
+async function entrarSessao(ses){S.conta=ses?ses.user:null;S.sessao=ses?ses.user.id:null;if(ses&&!ses.user.trocar_senha){try{await carregar()}catch(e){toast(msgErro(e),true)}}render()}
 async function iniciar(){
   $('#app').innerHTML='<div class="login"><p class="note">Carregando…</p></div>';
   const {data}=await sb.auth.getSession();await entrarSessao(data.session);
