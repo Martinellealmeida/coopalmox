@@ -7,7 +7,7 @@ Sistema interno de controle de estoque (requisições, aprovação, entradas, sa
 - **Banco:** PostgreSQL no Neon (plano gratuito, pelo Marketplace da Vercel). Esquema em `db/schema.sql`; `scripts/migrate.js` cria as tabelas na primeira publicação.
 - **Login:** e-mail e senha próprios (senha com scrypt, cookie de sessão HttpOnly). Não há envio de e-mail: quem esquecer a senha pede ao administrador, que define uma nova na tela de Usuários.
 - **Primeiro acesso:** com o banco vazio, a tela de entrada mostra "Criar conta" e essa primeira conta vira administradora. Depois disso o cadastro público fica desativado (a API recusa `signup`).
-- **Novos usuários:** por ser um sistema interno, só o administrador cria contas, em Usuários > Novo usuário, já com perfil, setor e senha inicial. A pessoa troca a senha depois em Trocar senha.
+- **Novos usuários:** por ser um sistema interno, só o administrador cria contas, em Usuários > Novo usuário, já com perfil, setor e senha inicial. No primeiro acesso o sistema obriga a pessoa a criar a própria senha (a API recusa tudo até a troca). O mesmo vale quando o administrador redefine a senha de alguém.
 
 ## Rodar e testar localmente
 

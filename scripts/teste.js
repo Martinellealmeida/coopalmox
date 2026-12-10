@@ -52,6 +52,16 @@ async function main() {
   assert.equal((await chama(auth, novo, ckAdm)).code, 400, 'e-mail repetido');
   const ckJoao = await entrar('joao@x.coop', 'senha12345');
   assert.ok(ckJoao);
+  // senha inicial: precisa trocar antes de usar o sistema
+  r = await chama(auth, { action: 'signin', email: 'joao@x.coop', password: 'senha12345' }, '');
+  assert.equal(r.out.user.trocar_senha, true);
+  assert.equal((await chama(auth, { action: 'session' }, ckJoao)).out.user.trocar_senha, true);
+  assert.equal((await sel(ckJoao, 'itens')).code, 403, 'sem trocar a senha, a API recusa');
+  assert.equal((await chama(auth, { action: 'password', password: 'senha12345' }, ckJoao)).code, 400, 'nova senha igual à atual');
+  assert.equal((await chama(auth, { action: 'password', password: 'minhasenha1' }, ckJoao)).code, 200);
+  assert.equal((await chama(auth, { action: 'session' }, ckJoao)).out.user.trocar_senha, false);
+  assert.equal((await sel(ckJoao, 'itens')).code, 200, 'depois da troca, liberado');
+  assert.equal((await chama(auth, { action: 'session' }, ckAdm)).out.user.trocar_senha, false, '1º admin não precisa trocar');
   assert.equal((await chama(auth, { ...novo, email: 'maria@x.coop' }, ckJoao)).code, 403, 'não admin não cria usuário');
   assert.equal((await chama(auth, { action: 'signin', email: 'joao@x.coop', password: 'errada' }, '')).code, 400);
   // gestor criado já ativo, com setores que aprova
@@ -128,6 +138,9 @@ async function main() {
   assert.equal((await chama(auth, { action: 'resetar', usuario_id: idJoao, password: 'outrasenha1' }, ckJoao)).code, 403);
   assert.equal((await chama(auth, { action: 'resetar', usuario_id: idJoao, password: 'outrasenha1' }, ckAdm)).code, 200);
   assert.ok(await entrar('joao@x.coop', 'outrasenha1'));
+  assert.equal((await sel(ckJoao, 'itens')).code, 403, 'senha redefinida pelo admin obriga nova troca');
+  assert.equal((await chama(auth, { action: 'password', password: 'deNovo1234' }, ckJoao)).code, 200);
+  assert.equal((await sel(ckJoao, 'itens')).code, 200);
 
   console.log('Todos os testes passaram.');
   process.exit(0);
