@@ -24,15 +24,43 @@ async function main() {
   const rpc = (ck, fn, args) => chama(db, { op: 'rpc', fn, args }, ck);
   const sel = (ck, table) => chama(db, { op: 'select', table }, ck);
 
-  // 1ª conta vira admin; 2ª entra inativa
+  // banco vazio: a tela de entrada oferece criar a 1ª conta, que vira admin
+  assert.equal((await chama(auth, { action: 'session' }, '')).out.primeiro_acesso, true);
   let r = await chama(auth, { action: 'signup', email: 'admin@x.coop', nome: 'Ana Admin', password: 'senha12345' }, '');
   assert.ok(r.h['Set-Cookie'], 'signup abre sessão');
   const ckAdm = r.h['Set-Cookie'].split(';')[0];
+  // depois da 1ª conta, o cadastro pela tela de entrada fica desativado
+  assert.equal((await chama(auth, { action: 'session' }, '')).out.primeiro_acesso, false);
   r = await chama(auth, { action: 'signup', email: 'joao@x.coop', nome: 'João Solicitante', password: 'senha12345' }, '');
-  const ckJoao = r.h['Set-Cookie'].split(';')[0];
+  assert.equal(r.code, 403, 'signup público desativado');
+  assert.ok(!r.h['Set-Cookie'], 'signup recusado não abre sessão');
+
+  // só o administrador cria usuários (guia Usuários)
+  const setores0 = (await sel(ckAdm, 'setores')).out.data;
+  const sTI = setores0.find((s) => s.nome === 'TI').id;
+  const novo = { action: 'criar_usuario', email: 'Joao@x.coop', nome: 'João Solicitante', password: 'senha12345', perfil: 'solicitante', setor_id: sTI, ativo: false };
+  assert.equal((await chama(auth, novo, '')).code, 403, 'sem login não cria usuário');
+  assert.equal((await chama(auth, { ...novo, password: 'curta' }, ckAdm)).code, 400);
+  assert.equal((await chama(auth, { ...novo, perfil: 'chefe' }, ckAdm)).code, 400);
+  assert.equal((await chama(auth, { ...novo, setor_id: 9999 }, ckAdm)).code, 400);
+  assert.equal((await chama(auth, { ...novo, perfil: 'gestor' }, ckAdm)).code, 400, 'gestor precisa de setores');
+  r = await chama(auth, novo, ckAdm);
+  assert.equal(r.code, 200, JSON.stringify(r.out));
+  assert.ok(!r.h['Set-Cookie'], 'criar usuário não troca a sessão do admin');
   const idJoao = r.out.user.id;
+  assert.equal(r.out.user.email, 'joao@x.coop');
+  assert.equal((await chama(auth, novo, ckAdm)).code, 400, 'e-mail repetido');
+  const ckJoao = await entrar('joao@x.coop', 'senha12345');
+  assert.ok(ckJoao);
+  assert.equal((await chama(auth, { ...novo, email: 'maria@x.coop' }, ckJoao)).code, 403, 'não admin não cria usuário');
   assert.equal((await chama(auth, { action: 'signin', email: 'joao@x.coop', password: 'errada' }, '')).code, 400);
-  assert.equal((await chama(auth, { action: 'signup', email: 'joao@x.coop', nome: 'Outro Nome', password: 'senha12345' }, '')).code, 400);
+  // gestor criado já ativo, com setores que aprova
+  r = await chama(auth, { ...novo, email: 'gil@x.coop', nome: 'Gil Gestor', perfil: 'gestor', ativo: true, gerencia: [sTI] }, ckAdm);
+  assert.equal(r.code, 200, JSON.stringify(r.out));
+  const gil = (await sel(ckAdm, 'usuarios')).out.data.find((u) => u.email === 'gil@x.coop');
+  assert.ok(gil.ativo && gil.perfil === 'gestor' && gil.setor_id === sTI);
+  assert.equal((await sel(ckAdm, 'gestor_setores')).out.data.filter((g) => g.usuario_id === gil.id).length, 1);
+  assert.ok((await sel(ckAdm, 'auditoria')).out.data.some((a) => a.acao === 'Usuário criado'));
 
   // sem login, sem acesso; com conta inativa, sem dados
   assert.equal((await sel('', 'itens')).code, 401);
